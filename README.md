@@ -52,7 +52,7 @@ docker compose -f examples/traefik/compose.yaml up -d --build --wait
 - [docs/benchmarks.md](docs/benchmarks.md): measured latency and allocations, with the commit they were measured on.
 - [docs/releases.md](docs/releases.md): verifying release signatures and provenance.
 - [SPEC-MAP.md](SPEC-MAP.md): pinned specification revisions and where portero departs from them.
-- [NOTES-FOR-PR.md](NOTES-FOR-PR.md): why each dependency is there.
+- [docs/dependencies.md](docs/dependencies.md): why each dependency is there.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
-# Dependency notes
+# Dependencies
 
-One sentence per dependency: what it replaces and why the standard library is not enough. Required by the dyokto engineering rules for every new dependency.
+One sentence per dependency: what it replaces and why the standard library is not enough.
 
 ## Runtime
 

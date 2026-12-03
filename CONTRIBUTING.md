@@ -35,7 +35,7 @@ The parsers have cargo-fuzz targets; [fuzz/README.md](fuzz/README.md) shows how 
 
 ## Dependencies
 
-A new dependency needs one sentence in [NOTES-FOR-PR.md](NOTES-FOR-PR.md): what it replaces and why the standard library is not enough.
+A new dependency needs one sentence in [docs/dependencies.md](docs/dependencies.md): what it replaces and why the standard library is not enough.
 
 ## Security issues
 
