@@ -1,0 +1,46 @@
+[package]
+name = "portero-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+# Not a workspace member: cargo-fuzz builds it with its own profile and
+# sanitizer flags, and it must not drag the main crate onto nightly.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
+portero = { path = ".." }
+serde_json = "1"
+
+[[bin]]
+name = "jwt_header"
+path = "fuzz_targets/jwt_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jwt_verify"
+path = "fuzz_targets/jwt_verify.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "route_match"
+path = "fuzz_targets/route_match.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "forward_request"
+path = "fuzz_targets/forward_request.rs"
+test = false
+doc = false
+bench = false
