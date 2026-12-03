@@ -14,6 +14,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bounded;
+pub mod cache;
 pub mod jwks;
 pub mod jwt;
 pub mod mapping;
