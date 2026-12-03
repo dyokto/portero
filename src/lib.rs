@@ -15,9 +15,15 @@
 
 pub mod bounded;
 pub mod cache;
+pub mod config;
+pub mod enforcer;
+pub mod extauthz;
+pub mod forward;
 pub mod jwks;
 pub mod jwt;
 pub mod mapping;
 pub mod path;
 pub mod pdp;
 pub mod route;
+pub mod server;
+pub mod telemetry;
