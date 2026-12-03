@@ -1,0 +1,3 @@
+doc-valid-idents = ["ext_authz", "AuthZEN", "OpenID", "OAuth", "WIMSE", "SPIFFE", "PoP", "DPoP", "..",]
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
