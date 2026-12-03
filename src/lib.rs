@@ -16,6 +16,7 @@
 pub mod bounded;
 pub mod jwks;
 pub mod jwt;
+pub mod mapping;
 pub mod path;
 pub mod pdp;
 pub mod route;
