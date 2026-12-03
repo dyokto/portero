@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0, breaking changes bump the minor version and are listed first.
+
+## [Unreleased]
+
+## [0.0.1]
+
+### Added
+
+- Envoy ext_authz v3 gRPC service and a forward-auth HTTP endpoint for Traefik, Caddy and nginx.
+- Bearer JWT verification against a JWK Set (file or URL, cached with bounded staleness), or an anonymous subject.
+- Request mapping to AuthZEN 1.0 access evaluation requests, following the REST API Gateway Profile proposal by default.
+- AuthZEN PDP client with metadata discovery, timeouts, connect-only retries, bearer and mTLS authentication.
+- Bounded in-memory decision cache with separate allow and deny TTLs.
+- Structured decision log and optional OTLP spans.
