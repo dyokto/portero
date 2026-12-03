@@ -1,0 +1,39 @@
+[server]
+grpc_listen = "0.0.0.0:9191"
+http_listen = "0.0.0.0:8080"
+forward_headers = "forwarded"   # Traefik ForwardAuth sends X-Forwarded-*
+
+[pdp]
+url = "http://opa:8181"
+discovery = true
+timeout_ms = 500
+on_error = 503
+
+[auth]
+mode = "jwt"
+issuer = "https://issuer.example"
+audiences = ["todo-api"]
+jwks_file = "/etc/portero/jwks.json"
+algorithms = ["EdDSA"]
+subject_properties = ["role"]
+
+[cache]
+max_entries = 10000
+allow_ttl_s = 30
+deny_ttl_s = 5
+
+[mapping]
+context_headers = ["x-tenant-id"]
+
+[[mapping.routes]]
+path = "/todos"
+methods = ["GET"]
+
+[[mapping.routes]]
+path = "/todos/{id}"
+resource_type = "todo"
+resource_id = "{id}"
+actions = { GET = "can_read_todo", PUT = "can_update_todo", DELETE = "can_delete_todo" }
+
+[headers]
+subject = "x-portero-subject"

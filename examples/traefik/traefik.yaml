@@ -1,0 +1,22 @@
+# Traefik dynamic configuration (file provider).
+# ForwardAuth reference:
+# https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/forwardauth/
+http:
+  routers:
+    api:
+      rule: "PathPrefix(`/`)"
+      entryPoints: [web]
+      middlewares: [portero]
+      service: whoami
+  middlewares:
+    portero:
+      forwardAuth:
+        address: "http://portero:8080/forward-auth"
+        # Copied from portero's 200 response onto the forwarded request.
+        authResponseHeaders:
+          - X-Portero-Subject
+  services:
+    whoami:
+      loadBalancer:
+        servers:
+          - url: "http://whoami:80"

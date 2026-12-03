@@ -1,0 +1,55 @@
+# Traefik ForwardAuth -> portero -> OPA with the AuthZEN plugin.
+#
+#   ./examples/traefik/setup.sh      # demo signing key and JWK Set
+#   docker compose -f examples/traefik/compose.yaml up -d --build --wait
+#   ./examples/traefik/check.sh      # allowed and denied requests
+#
+# Images are pinned by digest. The opa-authzen-plugin digest is the 0.13.0
+# index (cosign verification command in README.md).
+name: portero-traefik
+
+services:
+  traefik:
+    image: traefik:v3.6@sha256:31267173a15b4944e797a76ffd9c419707c8d8b32fe5b610f80cd0cfa05f372d
+    command:
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yaml
+      - --ping=true
+    volumes:
+      - ./traefik.yaml:/etc/traefik/dynamic.yaml:ro
+    ports:
+      - "127.0.0.1:8000:80"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 2s
+      retries: 30
+    depends_on:
+      portero:
+        condition: service_started
+      whoami:
+        condition: service_started
+
+  portero:
+    build:
+      context: ../..
+    volumes:
+      - ./portero.toml:/etc/portero/portero.toml:ro
+      - ./generated/jwks.json:/etc/portero/jwks.json:ro
+    depends_on:
+      opa:
+        condition: service_started
+
+  opa:
+    image: ghcr.io/dyokto/opa-authzen-plugin@sha256:b84f750edd95ef689422bdac939b024d2925d1f28b057d6d93dbc7d9d4bfca98
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --config-file=/policy/opa.yaml
+      - /policy/policy.rego
+    volumes:
+      - ./opa.yaml:/policy/opa.yaml:ro
+      - ./policy.rego:/policy/policy.rego:ro
+
+  whoami:
+    image: traefik/whoami:v1.11@sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab
