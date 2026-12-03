@@ -1,0 +1,241 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  # Re-run against a tag that already exists: to retry a release whose publish
+  # stage failed halfway, or to attach artifacts to an older tag. Every step
+  # below is idempotent, so a re-run replaces assets rather than duplicating
+  # them.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing tag to build and publish, e.g. v0.2.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  guard:
+    name: tag matches the tree
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - id: resolve
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.resolve.outputs.tag }}
+          persist-credentials: false
+      - name: the tag, the workspace version and the changelog must agree
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          want="${TAG#v}"
+          version=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "portero") | .version')
+          if [ "$want" != "$version" ]; then
+            echo "::error::tag $TAG does not match the workspace version $version"
+            exit 1
+          fi
+          if ! grep -qF "## [$version]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$version]' section"
+            exit 1
+          fi
+
+  build:
+    name: build ${{ matrix.target }}
+    needs: guard
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: aarch64-apple-darwin
+            runner: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.guard.outputs.tag }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.target }}
+      - name: build
+        run: cargo build --release --locked -p portero --target ${{ matrix.target }}
+      - name: package
+        env:
+          TAG: ${{ needs.guard.outputs.tag }}
+          TARGET: ${{ matrix.target }}
+          # Keep bsdtar from smuggling macOS extended attributes into the tarball.
+          COPYFILE_DISABLE: "1"
+        run: |
+          set -euo pipefail
+          name="portero-$TAG-$TARGET"
+          mkdir -p "staging/$name"
+          cp "target/$TARGET/release/portero" "staging/$name/"
+          cp LICENSE README.md CHANGELOG.md "staging/$name/"
+          # What a rebuild needs to match: the toolchain follows `stable`, so
+          # record the one this build used.
+          {
+            echo "tag: $TAG"
+            echo "commit: $(git rev-parse HEAD)"
+            echo "target: $TARGET"
+            rustc -Vv
+            cargo -V
+          } > "staging/$name/BUILDINFO"
+          tar -czf "$name.tar.gz" -C staging "$name"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: portero-${{ matrix.target }}
+          path: portero-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: sign and publish
+    needs: [guard, build]
+    runs-on: ubuntu-latest
+    permissions:
+      # Create the release and upload its assets.
+      contents: write
+      # Keyless signing and provenance both mint an OIDC token.
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.guard.outputs.tag }}
+    steps:
+      # The tag's tree, and the only thing the SBOM describes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.guard.outputs.tag }}
+          path: source
+          persist-credentials: false
+      # The release-notes template has to come from the workflow's own ref
+      # instead: back-filling an older tag must not depend on that tag having
+      # shipped the template, which by definition it did not. It sits beside the
+      # source tree rather than inside it, syft catalogues `.github/workflows`,
+      # so a nested checkout would put this branch's actions into a release SBOM
+      # for an older tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: workflow
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          pattern: portero-*
+          merge-multiple: true
+
+      - name: software bill of materials
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: source
+          format: spdx-json
+          output-file: dist/portero-${{ needs.guard.outputs.tag }}-sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum ./*.tar.gz ./*.spdx.json > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: sign every asset
+        run: |
+          set -euo pipefail
+          cd dist
+          # Keyless: the certificate binds the signature to this workflow at this
+          # tag, so there is no long-lived key to leak or rotate. The signature
+          # and that certificate travel together in one Sigstore bundle; cosign
+          # v4 deprecated the separate --output-signature/--output-certificate
+          # pair and ignores them.
+          for file in *.tar.gz *.spdx.json SHA256SUMS; do
+            cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
+          done
+          ls -1
+
+      - name: build provenance
+        id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+
+      # The attestation also lives in GitHub's attestation store, but a copy on
+      # the release lets people verify offline, and is where OpenSSF Scorecard
+      # looks for provenance. The file is the Sigstore bundle, one JSON object
+      # per line, which `gh attestation verify --bundle` reads directly.
+      - name: attach the provenance to the release
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: cp "$BUNDLE" "dist/portero-$TAG-provenance.intoto.jsonl"
+
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Neither checkout lands at the workspace root any more, so there is no
+          # git remote for gh to infer the repository from. Say it explicitly.
+          GH_REPO: ${{ github.repository }}
+          REPO: ${{ github.repository }}
+          # The identity Sigstore actually bound the signature to. It follows the
+          # ref the *workflow* ran from, which is the tag on a tag push but the
+          # default branch on a dispatched back-fill, so it has to be read off
+          # github.ref rather than assumed to be the tag, or the published
+          # command tells people to check something that was never signed.
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/release.yml@${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            # A draft first, published only once every asset is attached, so
+            # the repository can turn on immutable releases.
+            gh release create "$TAG" --title "$TAG" --generate-notes --draft
+          fi
+          gh release upload "$TAG" dist/* --clobber
+
+          # Tell people how to check the signatures on the page where they are
+          # downloading the thing. Instructions nobody sees protect nobody.
+          #
+          # Rewritten on every run rather than appended once, because a re-run
+          # re-signs the assets and the identity Sigstore binds them to follows
+          # the ref the workflow ran from. A dispatched run therefore replaces
+          # tag-signed assets with main-signed ones, and notes left alone would
+          # go on naming an identity nothing was signed with, instructions that
+          # fail for every person who follows them.
+          gh release view "$TAG" --json body -q .body > notes.md
+          awk '/^## Verifying this release$/{exit} {print}' notes.md > notes.trimmed
+          mv notes.trimmed notes.md
+          # Substituted with bash parameter expansion, not sed: a ref name may
+          # legally contain `&` or `|`, which sed would respectively swallow
+          # into the match and mistake for its own delimiter. Publishing a
+          # subtly wrong identity is the exact failure this step exists to
+          # prevent.
+          template=$(cat workflow/.github/release-notes-verification.md)
+          template=${template//__TAG__/$TAG}
+          template=${template//__REPO__/$REPO}
+          template=${template//__IDENTITY__/$IDENTITY}
+          printf '\n%s\n' "$template" >> notes.md
+          gh release edit "$TAG" --notes-file notes.md
+          if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = "true" ]; then
+            gh release edit "$TAG" --draft=false
+          fi
