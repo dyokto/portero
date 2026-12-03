@@ -40,6 +40,10 @@ criterion = { version = "0.8", default-features = false, features = ["cargo_benc
 dhat = "0.3"
 ed25519-dalek = "3"
 
+[[bench]]
+name = "hot_path"
+harness = false
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"
