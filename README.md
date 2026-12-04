@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/portero.png" width="96" alt="">
+
 # portero
 
 portero is a policy enforcement point that lets a proxy ask any OpenID AuthZEN 1.0 policy decision point (PDP) whether a request may pass, and caches the answers. It is one binary with two front doors: the Envoy ext_authz v3 gRPC API, and one forward-auth HTTP endpoint for Traefik `ForwardAuth`, nginx `auth_request` and Caddy `forward_auth`. It verifies the caller's bearer JWT against a JWK Set, maps the HTTP request to an AuthZEN access evaluation request (by default as the AuthZEN REST API Gateway Profile proposal describes), asks the PDP or its decision cache, and fails closed on anything it cannot parse, verify or reach.
