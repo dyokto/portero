@@ -1,6 +1,6 @@
 # Proxy settings
 
-Envoy (`envoy.filters.http.ext_authz`): `grpc_service` pointing at portero's gRPC listener, `transport_api_version: V3`, and keep `failure_mode_allow: false` (the default), so a portero that cannot be reached is a deny.
+Envoy (`envoy.filters.http.ext_authz`): `grpc_service` pointing at portero's gRPC listener, `transport_api_version: V3`, and keep `failure_mode_allow: false` (the default), so a portero that cannot be reached is a deny. Set `encode_raw_headers: true` so a repeated header reaches portero as two headers rather than one value joined with a comma. The portero cluster needs HTTP/2 (`http2_protocol_options`). [examples/envoy/envoy.yaml](../examples/envoy/envoy.yaml) is a complete configuration.
 
 Traefik:
 
