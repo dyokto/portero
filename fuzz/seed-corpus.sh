@@ -37,3 +37,11 @@ seed forward_request unmatched "POST
 [::1]:80
 http
 "
+# serde_json's RawValue marker as a query parameter name, with a value that
+# is not JSON (see Sent in forward_request.rs).
+# shellcheck disable=SC2016 # the $ is literal
+seed forward_request raw_value_key 'GET
+/x?$serde_json::private::RawValue=x
+api.example.com
+https
+'
