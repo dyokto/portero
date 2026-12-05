@@ -123,6 +123,23 @@ jobs:
         if: failure()
         run: docker compose -f examples/traefik/compose.yaml logs
 
+  example-envoy:
+    name: example (Envoy, portero, OPA AuthZEN plugin)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: start the example
+        run: |
+          ./examples/envoy/setup.sh
+          docker compose -f examples/envoy/compose.yaml up -d --build --wait
+      - name: run the scenarios
+        run: ./examples/envoy/check.sh
+      - name: logs
+        if: failure()
+        run: docker compose -f examples/envoy/compose.yaml logs
+
   lint:
     name: markdown / workflows
     runs-on: ubuntu-latest
