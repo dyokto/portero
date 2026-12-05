@@ -8,5 +8,8 @@
     "MD041": false,
     "MD060": false
   },
-  "ignores": ["target/**", "fuzz/target/**", "fuzz/corpus/**"]
+  // website/ is the shared docs-site template (dyokto/.github docs-site/) plus
+  // copies of the repository's Markdown that its build writes; the sources are
+  // linted where they live.
+  "ignores": ["target/**", "fuzz/target/**", "fuzz/corpus/**", "website/**"]
 }

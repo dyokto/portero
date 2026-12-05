@@ -6,6 +6,8 @@ portero is a policy enforcement point that lets a proxy ask any OpenID AuthZEN 1
 
 Status: **pre-alpha** (v0.1.0). The configuration format and the mapping may change. Do not protect production traffic with it yet.
 
+Documentation: <https://dyokto.github.io/portero/>. The [quick start](docs/quickstart.md) runs portero and a PDP on your machine, without Docker, and shows a `401`, a `403` and a `200`.
+
 ## How it fits
 
 Forward-auth proxies decide on the HTTP status alone: 2xx lets the request through. An AuthZEN PDP answers a deny with `200 OK` and `{"decision": false}` (AuthZEN 1.0 §6.2), so pointing Traefik, nginx or Caddy straight at a PDP allows everything. portero turns the decision into a status (200, 401, 403, or 503 when the PDP fails), and gives Envoy, Traefik, nginx and Caddy one mapping, one token check and one decision cache in front of whichever AuthZEN PDP you run.
@@ -50,6 +52,9 @@ docker compose -f examples/traefik/compose.yaml up -d --build --wait
 
 ## Documentation
 
+The same pages, with search, are at <https://dyokto.github.io/portero/>.
+
+- [docs/quickstart.md](docs/quickstart.md): portero and the OPA AuthZEN plugin on localhost, one denied and one allowed request.
 - [docs/configuration.md](docs/configuration.md): the configuration file, the default mapping, and every deny.
 - [docs/proxies.md](docs/proxies.md): Envoy, Traefik, Caddy and nginx settings.
 - [docs/scope.md](docs/scope.md): what portero does, what it does not do, and its deviations.
