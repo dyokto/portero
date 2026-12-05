@@ -1,7 +1,7 @@
 # Container image at ghcr.io/dyokto/portero, built from the Dockerfile.
 #
 #   push to main      -> :edge
-#   tag v*            -> :v<version> and :latest
+#   tag v*            -> :v<version>, and :latest if it is the newest stable tag
 #   workflow_dispatch -> the same for an existing tag (to publish an image for a
 #                        release cut before this workflow existed)
 #   pull request      -> linux/amd64 build only, nothing pushed
@@ -86,7 +86,15 @@ jobs:
               echo "::error::not a release tag: ${tag}"
               exit 1
             fi
-            echo "tags=${repo}:${tag},${repo}:latest" >>"$GITHUB_OUTPUT"
+            # :latest follows the newest stable release only: never a
+            # pre-release, and never an older tag re-published by dispatch.
+            newest=$(git ls-remote --tags --refs origin 'v*' \
+              | sed 's|.*refs/tags/||' | grep -v -- - | sort -V | tail -n 1)
+            if [[ "${tag}" != *-* && "${tag}" == "${newest}" ]]; then
+              echo "tags=${repo}:${tag},${repo}:latest" >>"$GITHUB_OUTPUT"
+            else
+              echo "tags=${repo}:${tag}" >>"$GITHUB_OUTPUT"
+            fi
           else
             echo "tags=${repo}:edge" >>"$GITHUB_OUTPUT"
           fi
