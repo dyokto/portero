@@ -6,7 +6,7 @@ One sentence per dependency: what it replaces and why the standard library is no
 
 | Crate | Why |
 | --- | --- |
-| `visado-authzen` 0.4 | dyokto's own AuthZEN 1.0 client: the strict `decision` parser (`parse_response`), `PdpError` codes and §9.2 discovery are reused instead of written twice; portero keeps its own HTTP transport because it needs mTLS and connect-only retries, which `HttpPdp` does not offer. |
+| `visado-authzen` 0.5 | dyokto's own AuthZEN 1.0 client: the strict `decision` parser (`parse_response`), `PdpError` codes and §9.2 discovery are reused instead of written twice; portero keeps its own HTTP transport because it needs mTLS and connect-only retries, which `HttpPdp` does not offer. |
 | `tokio` | The async runtime tonic, axum and reqwest are built on; the standard library has none. |
 | `tonic` | gRPC server for Envoy's `Authorization/Check`; HTTP/2 framing and protobuf transport are far beyond 200 lines. |
 | `envoy-types` | Generated protobuf types for `envoy.service.auth.v3`, the same crate visado uses, instead of vendoring and compiling Envoy's protos. |
