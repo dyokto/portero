@@ -19,8 +19,9 @@ services:
     ports:
       - "127.0.0.1:10000:10000"
     healthcheck:
-      # The admin listener answers /ready once the listeners are up.
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9901 && printf 'GET /ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q LIVE <&3"]
+      # The admin listener answers /ready with LIVE once the listeners are
+      # up. The image has bash but no curl; Envoy refuses HTTP/1.0 with 426.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9901 && printf 'GET /ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q LIVE <&3"]
       interval: 2s
       retries: 30
     depends_on:
