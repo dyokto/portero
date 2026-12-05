@@ -1,0 +1,48 @@
+# portero and the OPA AuthZEN plugin on localhost, without Docker or a proxy.
+# docs/quickstart.md runs it from the repository root. It reuses the Traefik
+# example's policy and demo keys:
+#
+#   ./examples/traefik/setup.sh      # writes examples/traefik/generated/jwks.json
+#   opa-authzen-plugin run --server --addr 127.0.0.1:28181 \
+#     --config-file examples/traefik/opa.yaml examples/traefik/policy.rego
+#   portero examples/local/portero.toml
+#
+# The ports are unusual on purpose, so they do not collide with a local OPA
+# (8181) or web server (8080).
+
+[server]
+grpc_listen = "127.0.0.1:29191"
+http_listen = "127.0.0.1:28080"
+forward_headers = "forwarded"   # X-Forwarded-Method, -Proto, -Host, -Uri
+
+[pdp]
+url = "http://127.0.0.1:28181"
+discovery = true
+timeout_ms = 500
+on_error = 503
+
+[auth]
+mode = "jwt"
+issuer = "https://issuer.example"
+audiences = ["todo-api"]
+jwks_file = "examples/traefik/generated/jwks.json"
+algorithms = ["EdDSA"]
+subject_properties = ["role"]
+
+[cache]
+max_entries = 10000
+allow_ttl_s = 30
+deny_ttl_s = 5
+
+[[mapping.routes]]
+path = "/todos"
+methods = ["GET"]
+
+[[mapping.routes]]
+path = "/todos/{id}"
+resource_type = "todo"
+resource_id = "{id}"
+actions = { GET = "can_read_todo", PUT = "can_update_todo", DELETE = "can_delete_todo" }
+
+[headers]
+subject = "x-portero-subject"

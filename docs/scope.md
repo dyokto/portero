@@ -22,7 +22,7 @@
 
 ## Deviations
 
-From AuthZEN 1.0 and the Gateway Profile proposal (details in [SPEC-MAP.md](SPEC-MAP.md)):
+From AuthZEN 1.0 and the Gateway Profile proposal (details in [SPEC-MAP.md](../SPEC-MAP.md)):
 
 - `context.headers` carries only an allowlist of headers (lowercase names), never credentials, not "the full set of headers".
 - No `resource.properties.ip` and no `action.properties.body`.

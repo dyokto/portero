@@ -4,7 +4,9 @@
 
 portero is a policy enforcement point that lets a proxy ask any OpenID AuthZEN 1.0 policy decision point (PDP) whether a request may pass, and caches the answers. It is one binary with two front doors: the Envoy ext_authz v3 gRPC API, and one forward-auth HTTP endpoint for Traefik `ForwardAuth`, nginx `auth_request` and Caddy `forward_auth`. It verifies the caller's bearer JWT against a JWK Set, maps the HTTP request to an AuthZEN access evaluation request (by default as the AuthZEN REST API Gateway Profile proposal describes), asks the PDP or its decision cache, and fails closed on anything it cannot parse, verify or reach.
 
-Status: **pre-alpha**. The configuration format and the mapping may change. Do not protect production traffic with it yet.
+Status: **pre-alpha** (v0.1.0). The configuration format and the mapping may change. Do not protect production traffic with it yet.
+
+Documentation: <https://dyokto.github.io/portero/>. The [quick start](docs/quickstart.md) runs portero and a PDP on your machine, without Docker, and shows a `401`, a `403` and a `200`.
 
 ## How it fits
 
@@ -26,15 +28,17 @@ Not in v0: HAProxy SPOE, Envoy ext_authz HTTP service mode, AuthZEN evaluations 
 
 ## Install
 
-There is no release yet. Build from source with the toolchain in `rust-toolchain.toml`:
+Release archives for Linux and macOS (x86_64 and arm64) are on the [releases page](https://github.com/dyokto/portero/releases), signed with cosign and with SLSA build provenance; [docs/releases.md](docs/releases.md) shows how to verify them. There is no published container image.
+
+Or build from source with the toolchain in `rust-toolchain.toml`:
 
 ```sh
-cargo build --release
+cargo build --release --locked
 ./target/release/portero --check examples/traefik/portero.toml
 ./target/release/portero path/to/portero.toml
 ```
 
-Or build the container image from the `Dockerfile`.
+The `Dockerfile` builds a container image from source.
 
 ## Try it
 
@@ -48,6 +52,9 @@ docker compose -f examples/traefik/compose.yaml up -d --build --wait
 
 ## Documentation
 
+The same pages, with search, are at <https://dyokto.github.io/portero/>.
+
+- [docs/quickstart.md](docs/quickstart.md): portero and the OPA AuthZEN plugin on localhost, one denied and one allowed request.
 - [docs/configuration.md](docs/configuration.md): the configuration file, the default mapping, and every deny.
 - [docs/proxies.md](docs/proxies.md): Envoy, Traefik, Caddy and nginx settings.
 - [docs/scope.md](docs/scope.md): what portero does, what it does not do, and its deviations.
