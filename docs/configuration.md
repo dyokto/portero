@@ -38,7 +38,7 @@ actions = { GET = "can_read_todo", PUT = "can_update_todo" }
 subject = "x-portero-subject"    # verified subject id, sent upstream on allow
 ```
 
-[src/config.rs](src/config.rs) documents every key. Unknown keys are errors.
+[src/config.rs](../src/config.rs) documents every key. Unknown keys are errors.
 
 ## The default mapping
 
