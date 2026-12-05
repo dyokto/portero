@@ -89,7 +89,7 @@ jobs:
             # :latest follows the newest stable release only: never a
             # pre-release, and never an older tag re-published by dispatch.
             newest=$(git ls-remote --tags --refs origin 'v*' \
-              | sed 's|.*refs/tags/||' | grep -v -- - | sort -V | tail -n 1)
+              | sed 's|.*refs/tags/||' | { grep -v -- - || true; } | sort -V | tail -n 1)
             if [[ "${tag}" != *-* && "${tag}" == "${newest}" ]]; then
               echo "tags=${repo}:${tag},${repo}:latest" >>"$GITHUB_OUTPUT"
             else
