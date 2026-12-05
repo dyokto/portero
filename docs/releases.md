@@ -19,3 +19,16 @@ The provenance is also attached as `portero-vX.Y.Z-provenance.intoto.jsonl`, for
 gh attestation verify portero-v0.1.0-x86_64-unknown-linux-gnu.tar.gz --repo dyokto/portero \
   --bundle portero-v0.1.0-provenance.intoto.jsonl
 ```
+
+## Container image
+
+`ghcr.io/dyokto/portero` has an image per release (`:v0.1.0`, and `:latest` for the newest stable one) and `:edge` from `main`, for linux/amd64 and linux/arm64. `.github/workflows/oci.yml` builds it from the `Dockerfile`, signs the manifest with cosign keyless and attests SLSA build provenance to the registry.
+
+```sh
+cosign verify ghcr.io/dyokto/portero:v0.1.0 \
+  --certificate-identity-regexp '^https://github\.com/dyokto/portero/\.github/workflows/oci\.yml@refs/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://ghcr.io/dyokto/portero:v0.1.0 --repo dyokto/portero
+```
+
+The v0.1.0 image was published after the release, by running `oci.yml` from `main` for the tag, so its signing identity ends in `@refs/heads/main`. Images for later tags are signed from the tag push and end in `@refs/tags/v<version>`.

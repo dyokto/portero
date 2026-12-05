@@ -16,6 +16,15 @@ tar xzf portero-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
 sudo install portero-v0.1.0-x86_64-unknown-linux-gnu/portero /usr/local/bin/
 ```
 
+### Container image
+
+`ghcr.io/dyokto/portero:v0.1.0` for linux/amd64 and linux/arm64. The steps below run `portero` with paths relative to the clone and talk to the PDP on `127.0.0.1`, so the function mounts the current directory at the same path and uses the host network (on Docker Desktop, turn on host networking in the settings):
+
+```sh
+docker pull ghcr.io/dyokto/portero:v0.1.0
+portero() { docker run --rm --network host -v "$PWD:$PWD" -w "$PWD" ghcr.io/dyokto/portero:v0.1.0 "$@"; }
+```
+
 ### From source
 
 Needs Rust 1.88 or later; `rust-toolchain.toml` pins the channel.
