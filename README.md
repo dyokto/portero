@@ -4,7 +4,7 @@
 
 portero is a policy enforcement point that lets a proxy ask any OpenID AuthZEN 1.0 policy decision point (PDP) whether a request may pass, and caches the answers. It is one binary with two front doors: the Envoy ext_authz v3 gRPC API, and one forward-auth HTTP endpoint for Traefik `ForwardAuth`, nginx `auth_request` and Caddy `forward_auth`. It verifies the caller's bearer JWT against a JWK Set, maps the HTTP request to an AuthZEN access evaluation request (by default as the AuthZEN REST API Gateway Profile proposal describes), asks the PDP or its decision cache, and fails closed on anything it cannot parse, verify or reach.
 
-Status: **pre-alpha** (v0.1.0). The configuration format and the mapping may change. Do not protect production traffic with it yet.
+Status: **pre-alpha** (v0.1.1). The configuration format and the mapping may change. Do not protect production traffic with it yet.
 
 Documentation: <https://dyokto.github.io/portero/>. The [quick start](docs/quickstart.md) runs portero and a PDP on your machine, without Docker, and shows a `401`, a `403` and a `200`.
 
@@ -33,7 +33,7 @@ Release archives for Linux and macOS (x86_64 and arm64) are on the [releases pag
 The container image is `ghcr.io/dyokto/portero` (linux/amd64 and linux/arm64), signed the same way. It reads `/etc/portero/portero.toml` unless given another path:
 
 ```sh
-docker run --rm -v "$PWD/portero.toml:/etc/portero/portero.toml:ro" ghcr.io/dyokto/portero:v0.1.0
+docker run --rm -v "$PWD/portero.toml:/etc/portero/portero.toml:ro" ghcr.io/dyokto/portero:v0.1.1
 ```
 
 Or build from source with the toolchain in `rust-toolchain.toml`:
