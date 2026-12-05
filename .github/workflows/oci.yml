@@ -1,0 +1,141 @@
+# Container image at ghcr.io/dyokto/portero, built from the Dockerfile.
+#
+#   push to main      -> :edge
+#   tag v*            -> :v<version> and :latest
+#   workflow_dispatch -> the same for an existing tag (to publish an image for a
+#                        release cut before this workflow existed)
+#   pull request      -> linux/amd64 build only, nothing pushed
+#
+# Pushed images are linux/amd64 and linux/arm64, cosign-signed keylessly, and
+# carry SLSA build provenance attested to the registry. No secrets: the
+# registry login and the signing identity come from this run's GITHUB_TOKEN and
+# OIDC token.
+
+name: oci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "src/**"
+      - ".github/workflows/oci.yml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing tag to build and push, e.g. v0.1.0"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: oci-${{ github.event.inputs.tag || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    name: build + push image
+    runs-on: ubuntu-latest
+    # arm64 is built under QEMU, which is slow for a Rust release build.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: log in to ghcr
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: derive tags and platforms
+        id: tags
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "image=${repo}" >>"$GITHUB_OUTPUT"
+          tag=""
+          if [ "${EVENT}" = workflow_dispatch ]; then
+            tag="${INPUT_TAG}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+          fi
+          if [ -n "${tag}" ]; then
+            if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::not a release tag: ${tag}"
+              exit 1
+            fi
+            echo "tags=${repo}:${tag},${repo}:latest" >>"$GITHUB_OUTPUT"
+          else
+            echo "tags=${repo}:edge" >>"$GITHUB_OUTPUT"
+          fi
+          if [ "${EVENT}" = pull_request ]; then
+            echo "platforms=linux/amd64" >>"$GITHUB_OUTPUT"
+          else
+            echo "platforms=linux/amd64,linux/arm64" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: build (and push outside pull requests)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          platforms: ${{ steps.tags.outputs.platforms }}
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.tags.outputs.tags }}
+          provenance: false
+          sbom: true
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: github.event_name != 'pull_request'
+
+      - name: cosign sign the manifest
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE: ${{ steps.tags.outputs.image }}
+        run: |
+          set -euo pipefail
+          # The public Rekor log occasionally drops an upload; retry rather than
+          # leave a pushed image unsigned.
+          for attempt in 1 2 3 4; do
+            if cosign sign --yes "${IMAGE}@${DIGEST}"; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 4 ]; then
+              echo "cosign sign failed (attempt ${attempt}), retrying in $((attempt * 30))s"
+              sleep $((attempt * 30))
+            fi
+          done
+          echo "::error::cosign sign failed after 4 attempts"
+          exit 1
+
+      - name: attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.tags.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
