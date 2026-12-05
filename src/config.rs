@@ -52,11 +52,11 @@ pub struct Config {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Server {
-    /// Envoy ext_authz gRPC listener; omit to turn it off.
-    #[serde(default = "default_grpc")]
+    /// Envoy ext_authz gRPC listener; `"off"` turns it off.
+    #[serde(default = "default_grpc", deserialize_with = "listen")]
     pub grpc_listen: Option<SocketAddr>,
-    /// Forward-auth and health HTTP listener; omit to turn it off.
-    #[serde(default = "default_http")]
+    /// Forward-auth and health HTTP listener; `"off"` turns it off.
+    #[serde(default = "default_http", deserialize_with = "listen")]
     pub http_listen: Option<SocketAddr>,
     /// Path of the forward-auth endpoint.
     #[serde(default = "default_forward_path")]
@@ -85,6 +85,13 @@ fn default_grpc() -> Option<SocketAddr> {
 #[allow(clippy::unnecessary_wraps)]
 fn default_http() -> Option<SocketAddr> {
     Some(SocketAddr::from(([0, 0, 0, 0], 8080)))
+}
+fn listen<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<SocketAddr>, D::Error> {
+    let s = String::deserialize(d)?;
+    if s == "off" {
+        return Ok(None);
+    }
+    s.parse().map(Some).map_err(serde::de::Error::custom)
 }
 fn default_forward_path() -> String {
     "/forward-auth".into()
@@ -397,6 +404,9 @@ impl Config {
         if self.pdp.client_cert_file.is_some() != self.pdp.client_key_file.is_some() {
             return Err("pdp.client_cert_file and pdp.client_key_file go together".into());
         }
+        if self.server.grpc_listen.is_none() && self.server.http_listen.is_none() {
+            return Err("server.grpc_listen and server.http_listen are both off".into());
+        }
         self.algorithms()?;
         match self.auth.mode.as_str() {
             "anonymous" => {}
@@ -669,6 +679,20 @@ actions = { GET = "can_read_todo" }
         ] {
             assert!(Config::parse(&BASE.replace(from, to)).is_err(), "{to}");
         }
+    }
+
+    #[test]
+    fn a_listener_can_be_turned_off() {
+        let c = Config::parse(&format!("[server]\ngrpc_listen = \"off\"\n{BASE}")).unwrap();
+        assert_eq!(c.server.grpc_listen, None);
+        assert_eq!(c.server.http_listen, default_http());
+        let c = Config::parse(&format!("[server]\nhttp_listen = \"off\"\n{BASE}")).unwrap();
+        assert_eq!(c.server.grpc_listen, default_grpc());
+        assert_eq!(c.server.http_listen, None);
+        let both = format!("[server]\ngrpc_listen = \"off\"\nhttp_listen = \"off\"\n{BASE}");
+        assert!(Config::parse(&both).is_err());
+        let bad = format!("[server]\ngrpc_listen = \"9191\"\n{BASE}");
+        assert!(Config::parse(&bad).is_err());
     }
 
     #[test]

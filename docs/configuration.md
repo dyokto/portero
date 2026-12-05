@@ -40,6 +40,8 @@ subject = "x-portero-subject"    # verified subject id, sent upstream on allow
 
 [src/config.rs](../src/config.rs) documents every key. Unknown keys are errors.
 
+Set `grpc_listen` or `http_listen` to `"off"` to run only one of the two listeners.
+
 ## The default mapping
 
 Per the [AuthZEN REST API Gateway Profile proposal](https://hackmd.io/@oidf-wg-authzen/apigateway) (revision of 2025-02-22, read 2026-12-03; a proposal, not an AuthZEN working group draft), `GET https://api.example.com/todos/42?view=full` by `alice` on a route `path = "/todos/{id}"` with no overrides becomes:
