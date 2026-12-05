@@ -11,7 +11,7 @@ export default {
     'portero verifies the caller\'s bearer JWT, maps the HTTP request to an AuthZEN access evaluation request, asks the PDP or its decision cache, and answers the proxy with a status it acts on: 200, 401, 403, or 503 when the PDP fails. One binary serves the Envoy ext_authz v3 gRPC API and a forward-auth endpoint for Traefik, nginx and Caddy.',
   facts: ['Rust', 'one static binary', 'Envoy ext_authz + forward-auth', 'Apache-2.0'],
   status: {
-    label: 'Pre-alpha (v0.1.0).',
+    label: 'Pre-alpha (v0.1.1).',
     text: 'The configuration format and the mapping may change. Do not protect production traffic with it yet.',
   },
   primaryDoc: { slug: 'configuration', label: 'Configuration' },

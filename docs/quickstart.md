@@ -11,18 +11,18 @@ Run portero in front of the [OPA AuthZEN plugin](https://github.com/dyokto/opa-a
 Archives for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-apple-darwin` and `aarch64-apple-darwin` are on the [releases page](https://github.com/dyokto/portero/releases).
 
 ```sh
-gh release download v0.1.0 -R dyokto/portero -p 'portero-v0.1.0-x86_64-unknown-linux-gnu.tar.gz'
-tar xzf portero-v0.1.0-x86_64-unknown-linux-gnu.tar.gz
-sudo install portero-v0.1.0-x86_64-unknown-linux-gnu/portero /usr/local/bin/
+gh release download v0.1.1 -R dyokto/portero -p 'portero-v0.1.1-x86_64-unknown-linux-gnu.tar.gz'
+tar xzf portero-v0.1.1-x86_64-unknown-linux-gnu.tar.gz
+sudo install portero-v0.1.1-x86_64-unknown-linux-gnu/portero /usr/local/bin/
 ```
 
 ### Container image
 
-`ghcr.io/dyokto/portero:v0.1.0` for linux/amd64 and linux/arm64. The steps below run `portero` with paths relative to the clone and talk to the PDP on `127.0.0.1`, so the function mounts the current directory at the same path and uses the host network (on Docker Desktop, turn on host networking in the settings):
+`ghcr.io/dyokto/portero:v0.1.1` for linux/amd64 and linux/arm64. The steps below run `portero` with paths relative to the clone and talk to the PDP on `127.0.0.1`, so the function mounts the current directory at the same path and uses the host network (on Docker Desktop, turn on host networking in the settings):
 
 ```sh
-docker pull ghcr.io/dyokto/portero:v0.1.0
-portero() { docker run --rm --network host -v "$PWD:$PWD" -w "$PWD" ghcr.io/dyokto/portero:v0.1.0 "$@"; }
+docker pull ghcr.io/dyokto/portero:v0.1.1
+portero() { docker run --rm --network host -v "$PWD:$PWD" -w "$PWD" ghcr.io/dyokto/portero:v0.1.1 "$@"; }
 ```
 
 ### From source
@@ -42,7 +42,7 @@ Check it is on your `PATH`:
 
 ```console
 $ portero --version
-portero 0.1.0
+portero 0.1.1
 ```
 
 The rest of the page runs from the root of a clone of this repository (`git clone https://github.com/dyokto/portero && cd portero`), and writes only to `quickstart/` and `examples/traefik/generated/`, both ignored by git.
@@ -185,16 +185,16 @@ Each release has a `SHA256SUMS` file signed keylessly with cosign, a Sigstore bu
 
 <!-- test: skip -->
 ```console
-$ gh release download v0.1.0 -R dyokto/portero \
-    -p SHA256SUMS -p SHA256SUMS.sigstore.json -p 'portero-v0.1.0-x86_64-unknown-linux-gnu.tar.gz'
+$ gh release download v0.1.1 -R dyokto/portero \
+    -p SHA256SUMS -p SHA256SUMS.sigstore.json -p 'portero-v0.1.1-x86_64-unknown-linux-gnu.tar.gz'
 $ cosign verify-blob SHA256SUMS \
     --bundle SHA256SUMS.sigstore.json \
-    --certificate-identity "https://github.com/dyokto/portero/.github/workflows/release.yml@refs/tags/v0.1.0" \
+    --certificate-identity "https://github.com/dyokto/portero/.github/workflows/release.yml@refs/tags/v0.1.1" \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com
 Verified OK
 $ sha256sum --check --ignore-missing SHA256SUMS
-./portero-v0.1.0-x86_64-unknown-linux-gnu.tar.gz: OK
-$ gh attestation verify portero-v0.1.0-x86_64-unknown-linux-gnu.tar.gz --repo dyokto/portero
+./portero-v0.1.1-x86_64-unknown-linux-gnu.tar.gz: OK
+$ gh attestation verify portero-v0.1.1-x86_64-unknown-linux-gnu.tar.gz --repo dyokto/portero
 ```
 
 ## Next
