@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- `server.grpc_listen` and `server.http_listen` can be set to `"off"`. The docs said to omit a listener to turn it off, but an omitted listener took its default address.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added
