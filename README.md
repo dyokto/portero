@@ -50,6 +50,8 @@ docker compose -f examples/traefik/compose.yaml up -d --build --wait
 ./examples/traefik/check.sh
 ```
 
+`examples/envoy` is the same setup behind Envoy's ext_authz filter, which calls portero over gRPC (`./examples/envoy/setup.sh`, then the same two commands with `envoy` in place of `traefik`).
+
 ## Documentation
 
 The same pages, with search, are at <https://dyokto.github.io/portero/>.

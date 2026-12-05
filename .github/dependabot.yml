@@ -37,3 +37,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps(examples)"
+
+  - package-ecosystem: docker-compose
+    directory: "/examples/envoy"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(examples)"

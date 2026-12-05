@@ -1,0 +1,68 @@
+# Envoy with the ext_authz HTTP filter calling portero over gRPC.
+# ext_authz filter reference:
+# https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/ext_authz_filter
+static_resources:
+  listeners:
+    - name: ingress
+      address:
+        socket_address: { address: 0.0.0.0, port_value: 10000 }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: ingress
+                route_config:
+                  virtual_hosts:
+                    - name: api
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: whoami }
+                http_filters:
+                  - name: envoy.filters.http.ext_authz
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+                      transport_api_version: V3
+                      # A portero that cannot be reached, or a check that
+                      # fails, is a deny (the default; set here so it is
+                      # not changed by accident).
+                      failure_mode_allow: false
+                      # Send each header on its own, so portero can refuse a
+                      # repeated Authorization instead of seeing one value
+                      # joined with a comma.
+                      encode_raw_headers: true
+                      grpc_service:
+                        envoy_grpc: { cluster_name: portero }
+                        timeout: 1s
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: portero
+      type: STRICT_DNS
+      # ext_authz over gRPC needs HTTP/2 to the authorization service.
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config: { http2_protocol_options: {} }
+      load_assignment:
+        cluster_name: portero
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: portero, port_value: 9191 }
+    - name: whoami
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: whoami
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address: { address: whoami, port_value: 80 }
+
+admin:
+  address:
+    socket_address: { address: 127.0.0.1, port_value: 9901 }

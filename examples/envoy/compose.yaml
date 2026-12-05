@@ -1,0 +1,56 @@
+# Envoy ext_authz (gRPC) -> portero -> OPA with the AuthZEN plugin.
+#
+#   ./examples/envoy/setup.sh        # demo signing key and JWK Set
+#   docker compose -f examples/envoy/compose.yaml up -d --build --wait
+#   ./examples/envoy/check.sh        # allowed and denied requests
+#
+# The policy, the mapping and the scenarios are the Traefik example's, so the
+# two front doors can be compared. Images are pinned by digest. The
+# opa-authzen-plugin digest is the 0.13.0 index (cosign verification command
+# in README.md).
+name: portero-envoy
+
+services:
+  envoy:
+    image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+    command: ["envoy", "-c", "/etc/envoy/envoy.yaml", "--log-level", "warn"]
+    volumes:
+      - ./envoy.yaml:/etc/envoy/envoy.yaml:ro
+    ports:
+      - "127.0.0.1:10000:10000"
+    healthcheck:
+      # The admin listener answers /ready with LIVE once the listeners are
+      # up. The image has bash but no curl; Envoy refuses HTTP/1.0 with 426.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9901 && printf 'GET /ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q LIVE <&3"]
+      interval: 2s
+      retries: 30
+    depends_on:
+      portero:
+        condition: service_started
+      whoami:
+        condition: service_started
+
+  portero:
+    build:
+      context: ../..
+    volumes:
+      - ./portero.toml:/etc/portero/portero.toml:ro
+      - ./generated/jwks.json:/etc/portero/jwks.json:ro
+    depends_on:
+      opa:
+        condition: service_started
+
+  opa:
+    image: ghcr.io/dyokto/opa-authzen-plugin@sha256:b84f750edd95ef689422bdac939b024d2925d1f28b057d6d93dbc7d9d4bfca98
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --config-file=/policy/opa.yaml
+      - /policy/policy.rego
+    volumes:
+      - ./opa.yaml:/policy/opa.yaml:ro
+      - ./policy.rego:/policy/policy.rego:ro
+
+  whoami:
+    image: traefik/whoami:v1.11@sha256:200689790a0a0ea48ca45992e0450bc26ccab5307375b41c84dfc4f2475937ab
