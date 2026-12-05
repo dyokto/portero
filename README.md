@@ -28,7 +28,13 @@ Not in v0: HAProxy SPOE, Envoy ext_authz HTTP service mode, AuthZEN evaluations 
 
 ## Install
 
-Release archives for Linux and macOS (x86_64 and arm64) are on the [releases page](https://github.com/dyokto/portero/releases), signed with cosign and with SLSA build provenance; [docs/releases.md](docs/releases.md) shows how to verify them. There is no published container image.
+Release archives for Linux and macOS (x86_64 and arm64) are on the [releases page](https://github.com/dyokto/portero/releases), signed with cosign and with SLSA build provenance; [docs/releases.md](docs/releases.md) shows how to verify them.
+
+The container image is `ghcr.io/dyokto/portero` (linux/amd64 and linux/arm64), signed the same way. It reads `/etc/portero/portero.toml` unless given another path:
+
+```sh
+docker run --rm -v "$PWD/portero.toml:/etc/portero/portero.toml:ro" ghcr.io/dyokto/portero:v0.1.0
+```
 
 Or build from source with the toolchain in `rust-toolchain.toml`:
 
@@ -38,7 +44,7 @@ cargo build --release --locked
 ./target/release/portero path/to/portero.toml
 ```
 
-The `Dockerfile` builds a container image from source.
+The `Dockerfile` builds the same image from source.
 
 ## Try it
 
