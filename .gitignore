@@ -7,3 +7,4 @@
 .vscode/
 .claude/
 /quickstart/
+demo/.render-*.tape
