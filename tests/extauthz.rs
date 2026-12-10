@@ -26,26 +26,25 @@ async fn start(e: Arc<portero::enforcer::Enforcer>) -> String {
     format!("http://{addr}")
 }
 
+// envoy-types marks its messages #[non_exhaustive], so they are built from
+// Default with the fields set one by one.
 fn check(path: &str, headers: &[(&str, &str)]) -> CheckRequest {
-    CheckRequest {
-        attributes: Some(AttributeContext {
-            request: Some(Request {
-                http: Some(HttpRequest {
-                    method: "GET".into(),
-                    scheme: "https".into(),
-                    host: "api.example.com".into(),
-                    path: path.into(),
-                    headers: headers
-                        .iter()
-                        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-                        .collect::<HashMap<_, _>>(),
-                    ..HttpRequest::default()
-                }),
-                ..Request::default()
-            }),
-            ..AttributeContext::default()
-        }),
-    }
+    let mut http = HttpRequest::default();
+    http.method = "GET".into();
+    http.scheme = "https".into();
+    http.host = "api.example.com".into();
+    http.path = path.into();
+    http.headers = headers
+        .iter()
+        .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+        .collect::<HashMap<_, _>>();
+    let mut request = Request::default();
+    request.http = Some(http);
+    let mut attributes = AttributeContext::default();
+    attributes.request = Some(request);
+    let mut check = CheckRequest::default();
+    check.attributes = Some(attributes);
+    check
 }
 
 async fn call(endpoint: &str, request: CheckRequest) -> CheckResponse {
