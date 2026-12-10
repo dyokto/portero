@@ -1,7 +1,7 @@
 //! The process-wide rustls provider is aws-lc-rs with post-quantum key
-//! exchange first, even though visado-authzen would install ring when it
-//! finds no provider. Its own test binary, so no other test installs one
-//! first.
+//! exchange first after discovery, which goes through visado-authzen, whose
+//! features pick the provider it installs when it finds none. Its own test
+//! binary, so no other test installs one first.
 
 use std::time::Duration;
 

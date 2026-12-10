@@ -35,9 +35,10 @@ pub struct Tls {
 
 /// Installs aws-lc-rs as the process-wide rustls crypto provider, unless one
 /// is already installed. reqwest is built without a bundled provider, and
-/// visado-authzen installs ring when it finds none, so this runs before any
-/// client is built, discovery included. aws-lc-rs offers post-quantum key
-/// exchange (X25519MLKEM768), which ring does not.
+/// visado-authzen installs whichever provider its features select when it
+/// finds none, so this runs before any client is built, discovery included,
+/// and the choice does not depend on visado's features. aws-lc-rs offers
+/// post-quantum key exchange (X25519MLKEM768).
 pub fn install_crypto_provider() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }

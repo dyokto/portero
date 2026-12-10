@@ -1830,7 +1830,6 @@ checksum = "86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8"
 dependencies = [
  "aws-lc-rs",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
@@ -2597,9 +2596,9 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "visado-authzen"
-version = "0.5.1"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e468bd25eae62b5a4d3538f34ea19f9c9bdca9ed05b77bd37544c27a55ac494b"
+checksum = "6a0f3346063dc49572d5d628c49bcfad98c9a47ada287455df7ccb5c394414a7"
 dependencies = [
  "reqwest",
  "rustls",
