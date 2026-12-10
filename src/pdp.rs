@@ -33,19 +33,23 @@ pub struct Tls {
     pub identity_pem: Option<Vec<u8>>,
 }
 
-/// A reqwest builder with the ring crypto provider, no redirects, and the
-/// given TLS material.
+/// Installs aws-lc-rs as the process-wide rustls crypto provider, unless one
+/// is already installed. reqwest is built without a bundled provider, and
+/// visado-authzen installs ring when it finds none, so this runs before any
+/// client is built, discovery included. aws-lc-rs offers post-quantum key
+/// exchange (X25519MLKEM768), which ring does not.
+pub fn install_crypto_provider() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
+/// A reqwest builder with the aws-lc-rs crypto provider, no redirects, and
+/// the given TLS material.
 ///
 /// # Errors
 ///
 /// If a PEM document does not parse.
 pub fn client(timeout: Duration, tls: &Tls) -> Result<reqwest::Client, String> {
-    // reqwest is built without a bundled crypto provider. Install ring as the
-    // process default unless one is already installed. rustls 0.23.48
-    // deprecates the ring provider because it has no post-quantum key
-    // exchange; moving to aws-lc-rs is a separate change.
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    install_crypto_provider();
     let mut builder = reqwest::Client::builder()
         .timeout(timeout)
         .connect_timeout(timeout)
@@ -188,6 +192,7 @@ impl HttpPdp {
 /// If the metadata document exists but is invalid or names a different
 /// PDP: that is a misconfiguration, and portero does not start.
 pub async fn discover_endpoint(pdp: &str, timeout: Duration) -> Result<String, PdpError> {
+    install_crypto_provider();
     let fallback = format!("{}{EVALUATION_PATH}", pdp.trim_end_matches('/'));
     match visado_authzen::discover(pdp, timeout).await {
         Ok(endpoint) => Ok(endpoint),

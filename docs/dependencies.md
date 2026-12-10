@@ -12,7 +12,7 @@ One sentence per dependency: what it replaces and why the standard library is no
 | `envoy-types` | Generated protobuf types for `envoy.service.auth.v3`, the same crate visado uses, instead of vendoring and compiling Envoy's protos. |
 | `axum` (`http1`, `tokio` only) | The forward-auth HTTP server; hand-writing HTTP/1.1 parsing would be a new attack surface. |
 | `reqwest` (`rustls-no-provider`) | HTTP client for the PDP and the JWKS endpoint, with timeouts, mTLS client identity and a custom CA; the standard library has no HTTP or TLS. |
-| `rustls` (`ring`) | Installs the ring crypto provider for reqwest, as visado does; audited TLS rather than anything hand-rolled. |
+| `rustls` (`aws_lc_rs`, `prefer-post-quantum`) | Installs the aws-lc-rs crypto provider for reqwest, which offers post-quantum key exchange (X25519MLKEM768); audited TLS rather than anything hand-rolled. |
 | `jsonwebtoken` (`rust_crypto`) | JWS signature verification and claim checks (RFC 7519, 7515) on audited RustCrypto primitives; the rules forbid hand-rolled crypto. |
 | `base64` | base64url decoding of the JOSE header before any key is chosen (RFC 7515 §2); same crate and version as visado. |
 | `sha2` | SHA-256 for decision cache keys, so a caller cannot craft a collision with another subject's cached allow; `std`'s hasher is not collision resistant. |
