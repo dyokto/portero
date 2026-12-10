@@ -2238,9 +2238,9 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "visado-authzen"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3e52327801ade6b16c0ed5e0a51ba0a5df67eeb3177035a2d1976bc21ecfdd4"
+checksum = "e468bd25eae62b5a4d3538f34ea19f9c9bdca9ed05b77bd37544c27a55ac494b"
 dependencies = [
  "reqwest",
  "rustls",
