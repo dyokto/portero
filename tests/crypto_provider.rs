@@ -1,0 +1,19 @@
+//! The process-wide rustls provider is aws-lc-rs with post-quantum key
+//! exchange first, even though visado-authzen would install ring when it
+//! finds no provider. Its own test binary, so no other test installs one
+//! first.
+
+use std::time::Duration;
+
+#[tokio::test]
+async fn discovery_installs_aws_lc_rs_first() {
+    // Nothing listens on port 9 here; discovery falls back to the default path.
+    let _ = portero::pdp::discover_endpoint("http://127.0.0.1:9", Duration::from_millis(200)).await;
+    let provider = rustls::crypto::CryptoProvider::get_default().expect("a provider is installed");
+    let first = provider
+        .kx_groups
+        .first()
+        .expect("key exchange groups")
+        .name();
+    assert_eq!(first, rustls::NamedGroup::X25519MLKEM768);
+}
