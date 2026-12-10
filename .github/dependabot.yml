@@ -19,6 +19,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: "ci"
+    ignore:
+      # The demos are written for VHS v0.12.1; vhs-action v3 needs VHS v2.
+      - dependency-name: "charmbracelet/vhs-action"
+        update-types: ["version-update:semver-major"]
     groups:
       actions-all:
         patterns:
