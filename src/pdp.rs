@@ -41,7 +41,10 @@ pub struct Tls {
 /// If a PEM document does not parse.
 pub fn client(timeout: Duration, tls: &Tls) -> Result<reqwest::Client, String> {
     // reqwest is built without a bundled crypto provider. Install ring as the
-    // process default unless one is already installed.
+    // process default unless one is already installed. rustls 0.23.48
+    // deprecates the ring provider because it has no post-quantum key
+    // exchange; moving to aws-lc-rs is a separate change.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let mut builder = reqwest::Client::builder()
         .timeout(timeout)
