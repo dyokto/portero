@@ -189,21 +189,27 @@ mod tests {
 
     #[test]
     fn header_map_is_preferred_and_repeats_are_refused() {
-        let hv = |k: &str, v: &str, raw: &[u8]| HeaderValue {
-            key: k.into(),
-            value: v.into(),
-            raw_value: raw.to_vec(),
+        // envoy-types marks its messages #[non_exhaustive], so build them
+        // from Default and set the fields.
+        let hv = |k: &str, v: &str, raw: &[u8]| {
+            let mut h = HeaderValue::default();
+            h.key = k.into();
+            h.value = v.into();
+            h.raw_value = raw.to_vec();
+            h
         };
-        let mut http = HttpRequest {
-            header_map: Some(HeaderMap {
-                headers: vec![
-                    hv("Authorization", "", b"Bearer x"),
-                    hv("x-a", "1", b""),
-                    hv("x-a", "2", b""),
-                ],
-            }),
-            ..HttpRequest::default()
+        let with_map = |headers: Vec<HeaderValue>| {
+            let mut map = HeaderMap::default();
+            map.headers = headers;
+            let mut http = HttpRequest::default();
+            http.header_map = Some(map);
+            http
         };
+        let mut http = with_map(vec![
+            hv("Authorization", "", b"Bearer x"),
+            hv("x-a", "1", b""),
+            hv("x-a", "2", b""),
+        ]);
         http.headers
             .insert("authorization".into(), "ignored".into());
         let h = EnvoyHeaders(&http);
@@ -211,12 +217,7 @@ mod tests {
         assert_eq!(h.one("x-a"), Err(HeaderError::Repeated));
         assert_eq!(h.one("x-b"), Ok(None));
 
-        let http = HttpRequest {
-            header_map: Some(HeaderMap {
-                headers: vec![hv("x-bad", "", &[0xff]), hv("x-ctl", "a\u{1}b", b"")],
-            }),
-            ..HttpRequest::default()
-        };
+        let http = with_map(vec![hv("x-bad", "", &[0xff]), hv("x-ctl", "a\u{1}b", b"")]);
         let h = EnvoyHeaders(&http);
         assert_eq!(h.one("x-bad"), Err(HeaderError::Invalid));
         assert_eq!(h.one("x-ctl"), Err(HeaderError::Invalid));
