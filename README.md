@@ -19,7 +19,7 @@ Documentation: <https://dyokto.github.io/portero/>. The [quick start](docs/quick
 
 ## How it fits
 
-Forward-auth proxies decide on the HTTP status alone: 2xx lets the request through. An AuthZEN PDP answers a deny with `200 OK` and `{"decision": false}` (AuthZEN 1.0 §6.2), so pointing Traefik, nginx or Caddy straight at a PDP allows everything. portero turns the decision into a status (200, 401, 403, or 503 when the PDP fails), and gives Envoy, Traefik, nginx and Caddy one mapping, one token check and one decision cache in front of whichever AuthZEN PDP you run.
+Forward-auth proxies decide on the HTTP status alone: 2xx lets the request through. An AuthZEN PDP answers a deny with `200 OK` and `{"decision": false}` (AuthZEN 1.0 §5.5, §10.1.2), so pointing Traefik, nginx or Caddy straight at a PDP allows everything. portero turns the decision into a status (200, 401, 403, or 503 when the PDP fails), and gives Envoy, Traefik, nginx and Caddy one mapping, one token check and one decision cache in front of whichever AuthZEN PDP you run.
 
 ```text
 client -> Envoy / Traefik / nginx / Caddy -> backend
