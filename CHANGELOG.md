@@ -4,14 +4,23 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
+### Changed
+
+- `auth.jwks_min_refetch_s = 0` is refused at startup. With a zero floor, a `max-age=0` or `no-cache` response would make the background refresh fetch in a loop.
+- TLS to the PDP and the issuer uses aws-lc-rs and offers X25519MLKEM768 first, instead of ring (#28).
+- `visado-authzen` 0.6.0, and ring is no longer in the build (#29). `envoy-types` 0.8 (#24).
+
 ### Added
 
-- `auth.jwks_ca_file`, `auth.jwks_client_cert_file` and `auth.jwks_client_key_file`: fetch the JWK Set from an issuer that asks for a client certificate.
-- The JWK Set is refreshed in the background. `Cache-Control: max-age` can make the refresh come sooner than `jwks_refresh_s`, never sooner than `jwks_min_refetch_s`, and an `ETag` is revalidated with `If-None-Match`.
+- `auth.jwks_ca_file`, `auth.jwks_client_cert_file` and `auth.jwks_client_key_file`: fetch the JWK Set from an issuer that asks for a client certificate (#37).
+- The JWK Set is refreshed in the background. `Cache-Control: max-age` can make the refresh come sooner than `jwks_refresh_s`, never sooner than `jwks_min_refetch_s`, and an `ETag` is revalidated with `If-None-Match` (#37).
 
 ### Fixed
 
-- PDP discovery presents `pdp.client_cert_file` and trusts `pdp.ca_file`. It went through a client without them, so a PDP that asks for a client certificate failed the handshake and portero quietly used the default evaluation path.
+- PDP discovery presents `pdp.client_cert_file` and trusts `pdp.ca_file`. It went through a client without them, so a PDP that asks for a client certificate failed the handshake and portero used the default evaluation path. A metadata fetch that fails now logs a warning (#37).
+- `ecdsa` moved off the yanked 0.17.0, `serde` off the yanked 1.0.229 (#26, #18).
 
 ## [0.1.1] - 2026-12-05
 
