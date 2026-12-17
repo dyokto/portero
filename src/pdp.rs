@@ -206,7 +206,13 @@ pub async fn discover_endpoint(client: &reqwest::Client, pdp: &str) -> Result<St
     let fallback = format!("{}{EVALUATION_PATH}", pdp.trim_end_matches('/'));
     match discover(client, pdp).await {
         Ok(endpoint) => Ok(endpoint),
-        Err(PdpError::Status(404) | PdpError::Unavailable(_)) => Ok(fallback),
+        Err(PdpError::Status(404)) => Ok(fallback),
+        Err(PdpError::Unavailable(error)) => {
+            // Also a refused certificate or an untrusted server: say so, since
+            // the default path is then used until the next restart.
+            tracing::warn!(%error, endpoint = %fallback, "pdp metadata unavailable, using the default path");
+            Ok(fallback)
+        }
         Err(e) => Err(e),
     }
 }

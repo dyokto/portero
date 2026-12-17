@@ -65,7 +65,7 @@ A fetched JWK Set is refreshed in the background, so requests do not wait for th
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `jwks_refresh_s` | 300 | Refresh after this long. A response whose `Cache-Control: max-age` is shorter is refreshed sooner (`Expires` is not read); a longer one does not delay the refresh |
-| `jwks_min_refetch_s` | 30 | Never fetch more often than this, whatever the headers say or how many unknown `kid`s arrive. A failed fetch is retried after this long |
+| `jwks_min_refetch_s` | 30 | At least 1. Never fetch more often than this, whatever the headers say or how many unknown `kid`s arrive. A failed fetch is retried after this long |
 | `jwks_max_stale_s` | 3600 | Once the last good set is this old, every token is refused (`token.keys_unavailable`) |
 
 When the response has an `ETag`, the next fetch sends `If-None-Match`, and a `304 Not Modified` keeps the set and counts as a fresh fetch. A token whose `kid` is not in the set triggers a fetch too, within `jwks_min_refetch_s`.

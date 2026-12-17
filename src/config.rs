@@ -449,6 +449,11 @@ impl Config {
                 if self.auth.leeway_s > 300 {
                     return Err("auth.leeway_s must be at most 300".into());
                 }
+                // A zero floor would let a max-age=0 or no-cache response
+                // make the background refresh fetch in a loop.
+                if self.auth.jwks_min_refetch_s == 0 {
+                    return Err("auth.jwks_min_refetch_s must be at least 1".into());
+                }
                 if self.auth.jwks_max_stale_s < self.auth.jwks_refresh_s {
                     return Err("auth.jwks_max_stale_s must be at least auth.jwks_refresh_s".into());
                 }
@@ -700,6 +705,7 @@ actions = { GET = "can_read_todo" }
             ("actions = { GET", "actions = { get"),
             ("audiences = [\"api\"]", "audiences = []"),
             ("jwks_url", "jwks_file = \"x\"\njwks_url"),
+            ("jwks_url", "jwks_min_refetch_s = 0\njwks_url"),
         ] {
             assert!(Config::parse(&BASE.replace(from, to)).is_err(), "{to}");
         }
