@@ -17,6 +17,21 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{path}: {e}"))
 }
 
+/// Reads a CA bundle and a client certificate with its key.
+fn tls(ca: Option<&str>, cert: Option<&str>, key: Option<&str>) -> Result<Tls, String> {
+    let mut identity = None;
+    if let (Some(cert), Some(key)) = (cert, key) {
+        let mut pem = read(cert)?;
+        pem.push(b'\n');
+        pem.extend(read(key)?);
+        identity = Some(pem);
+    }
+    Ok(Tls {
+        ca_pem: ca.map(read).transpose()?,
+        identity_pem: identity,
+    })
+}
+
 /// Builds the enforcer: reads key and TLS files, discovers the PDP
 /// endpoint, and fetches the JWK Set once.
 ///
@@ -25,20 +40,14 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
 /// If a file cannot be read or the PDP metadata is invalid.
 pub async fn build(config: &Config) -> Result<Enforcer, String> {
     let timeout = Duration::from_millis(config.pdp.timeout_ms);
-    let mut identity = None;
-    if let (Some(cert), Some(key)) = (&config.pdp.client_cert_file, &config.pdp.client_key_file) {
-        let mut pem = read(cert)?;
-        pem.push(b'\n');
-        pem.extend(read(key)?);
-        identity = Some(pem);
-    }
-    let tls = Tls {
-        ca_pem: config.pdp.ca_file.as_deref().map(read).transpose()?,
-        identity_pem: identity,
-    };
-    let http = client(timeout, &tls)?;
+    let tls_pdp = tls(
+        config.pdp.ca_file.as_deref(),
+        config.pdp.client_cert_file.as_deref(),
+        config.pdp.client_key_file.as_deref(),
+    )?;
+    let http = client(timeout, &tls_pdp)?;
     let endpoint = if config.pdp.discovery {
-        discover_endpoint(&config.pdp.url, timeout)
+        discover_endpoint(&http, &config.pdp.url)
             .await
             .map_err(|e| format!("pdp discovery: {e}"))?
     } else {
@@ -73,8 +82,13 @@ pub async fn build(config: &Config) -> Result<Enforcer, String> {
             Jwks::fixed(KeySet::from_json(&read(file)?).map_err(|e| format!("{file}: {e}"))?)
         } else {
             let url = config.auth.jwks_url.clone().unwrap_or_default();
+            let tls_jwks = tls(
+                config.auth.jwks_ca_file.as_deref(),
+                config.auth.jwks_client_cert_file.as_deref(),
+                config.auth.jwks_client_key_file.as_deref(),
+            )?;
             let jwks = Jwks::remote(
-                client(Duration::from_secs(5), &Tls::default())?,
+                client(Duration::from_secs(5), &tls_jwks)?,
                 url,
                 Timing {
                     refresh: Duration::from_secs(config.auth.jwks_refresh_s),
@@ -142,6 +156,14 @@ pub fn http_router(config: &Config, enforcer: Arc<Enforcer>) -> Result<axum::Rou
 /// If a listener cannot bind or a server fails.
 pub async fn serve(config: &Config, enforcer: Enforcer) -> Result<(), String> {
     let enforcer = Arc::new(enforcer);
+    let refresher = {
+        let enforcer = Arc::clone(&enforcer);
+        tokio::spawn(async move {
+            if let Some(jwks) = enforcer.jwks() {
+                jwks.keep_fresh().await;
+            }
+        })
+    };
     let grpc = async {
         let Some(addr) = config.server.grpc_listen else {
             return Ok(());
@@ -174,7 +196,9 @@ pub async fn serve(config: &Config, enforcer: Enforcer) -> Result<(), String> {
             .await
             .map_err(|e| format!("http: {e}"))
     };
-    tokio::try_join!(grpc, http)?;
+    let served = tokio::try_join!(grpc, http);
+    refresher.abort();
+    served?;
     Ok(())
 }
 

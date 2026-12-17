@@ -4,6 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- `auth.jwks_ca_file`, `auth.jwks_client_cert_file` and `auth.jwks_client_key_file`: fetch the JWK Set from an issuer that asks for a client certificate.
+- The JWK Set is refreshed in the background. `Cache-Control: max-age` can make the refresh come sooner than `jwks_refresh_s`, never sooner than `jwks_min_refetch_s`, and an `ETag` is revalidated with `If-None-Match`.
+
+### Fixed
+
+- PDP discovery presents `pdp.client_cert_file` and trusts `pdp.ca_file`. It went through a client without them, so a PDP that asks for a client certificate failed the handshake and portero quietly used the default evaluation path.
+
 ## [0.1.1] - 2026-12-05
 
 ### Added

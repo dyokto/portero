@@ -7,7 +7,8 @@
 //!   error, and every error is a deny. The response parser, and the check
 //!   that an echoed `X-Request-ID` matches, come from `visado-authzen`.
 //! - Discovery: the PDP metadata document at
-//!   `/.well-known/authzen-configuration` (§9.2), whose
+//!   `/.well-known/authzen-configuration` (§9.2), fetched with the same
+//!   client and TLS material as the evaluations, whose
 //!   `policy_decision_point` must equal the configured PDP identifier and
 //!   whose `access_evaluation_endpoint` (§9.1.1) is used. If the document is
 //!   absent (404) or the PDP is down at startup, the §10.1 default path is
@@ -184,20 +185,61 @@ impl HttpPdp {
     }
 }
 
+/// The largest PDP metadata document read, in bytes.
+pub const MAX_METADATA_LEN: usize = 64 * 1024;
+
 /// The access evaluation endpoint of the PDP identified by `pdp`: the one
 /// its metadata names (§9.2), or `{pdp}/access/v1/evaluation` if the PDP
 /// publishes no metadata or cannot be reached yet.
+///
+/// The metadata is fetched with `client`, the same client that calls the
+/// PDP, so a PDP that asks for a client certificate gets one here too.
+/// The document's `policy_decision_point` must equal `pdp` exactly
+/// (§9.2.3).
 ///
 /// # Errors
 ///
 /// If the metadata document exists but is invalid or names a different
 /// PDP: that is a misconfiguration, and portero does not start.
-pub async fn discover_endpoint(pdp: &str, timeout: Duration) -> Result<String, PdpError> {
+pub async fn discover_endpoint(client: &reqwest::Client, pdp: &str) -> Result<String, PdpError> {
     install_crypto_provider();
     let fallback = format!("{}{EVALUATION_PATH}", pdp.trim_end_matches('/'));
-    match visado_authzen::discover(pdp, timeout).await {
+    match discover(client, pdp).await {
         Ok(endpoint) => Ok(endpoint),
         Err(PdpError::Status(404) | PdpError::Unavailable(_)) => Ok(fallback),
         Err(e) => Err(e),
     }
+}
+
+async fn discover(client: &reqwest::Client, pdp: &str) -> Result<String, PdpError> {
+    let url = visado_authzen::metadata_url(pdp).ok_or(PdpError::InvalidResponse)?;
+    let mut response = client
+        .get(url)
+        .header("accept", "application/json")
+        .send()
+        .await
+        .map_err(|e| PdpError::Unavailable(e.to_string()))?;
+    if response.status() != reqwest::StatusCode::OK {
+        return Err(PdpError::Status(response.status().as_u16()));
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|e| PdpError::Unavailable(e.to_string()))?
+    {
+        if body.len() + chunk.len() > MAX_METADATA_LEN {
+            return Err(PdpError::InvalidResponse);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    let metadata: serde_json::Value =
+        serde_json::from_slice(&body).map_err(|_| PdpError::InvalidResponse)?;
+    if metadata["policy_decision_point"].as_str() != Some(pdp) {
+        return Err(PdpError::InvalidResponse);
+    }
+    metadata["access_evaluation_endpoint"]
+        .as_str()
+        .map(ToOwned::to_owned)
+        .ok_or(PdpError::InvalidResponse)
 }

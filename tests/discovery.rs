@@ -3,7 +3,11 @@
 use std::time::Duration;
 
 use axum::routing::get;
-use portero::pdp::discover_endpoint;
+use portero::pdp::{Tls, client, discover_endpoint};
+
+fn http() -> reqwest::Client {
+    client(Duration::from_secs(2), &Tls::default()).unwrap()
+}
 
 async fn serve(doc: Option<String>) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -29,18 +33,14 @@ async fn uses_the_advertised_endpoint() {
             .into(),
     ))
     .await;
-    let endpoint = discover_endpoint(&base, Duration::from_secs(2))
-        .await
-        .unwrap();
+    let endpoint = discover_endpoint(&http(), &base).await.unwrap();
     assert_eq!(endpoint, format!("{base}/custom/eval"));
 }
 
 #[tokio::test]
 async fn falls_back_to_the_default_path_without_metadata() {
     let base = serve(None).await;
-    let endpoint = discover_endpoint(&base, Duration::from_secs(2))
-        .await
-        .unwrap();
+    let endpoint = discover_endpoint(&http(), &base).await.unwrap();
     assert_eq!(endpoint, format!("{base}/access/v1/evaluation"));
 }
 
@@ -50,9 +50,5 @@ async fn refuses_metadata_for_another_pdp() {
         r#"{"policy_decision_point":"https://other.example","access_evaluation_endpoint":"https://other.example/e"}"#.into(),
     ))
     .await;
-    assert!(
-        discover_endpoint(&base, Duration::from_secs(2))
-            .await
-            .is_err()
-    );
+    assert!(discover_endpoint(&http(), &base).await.is_err());
 }

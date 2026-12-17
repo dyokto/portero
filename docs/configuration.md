@@ -42,6 +42,34 @@ subject = "x-portero-subject"    # verified subject id, sent upstream on allow
 
 Set `grpc_listen` or `http_listen` to `"off"` to run only one of the two listeners.
 
+## TLS towards the PDP and the issuer
+
+`[pdp]` takes `ca_file`, `client_cert_file` and `client_key_file`. They are used for the evaluations and for the metadata document, so a PDP that asks every client for a certificate can still be discovered.
+
+The JWK Set URL has its own three keys, because the issuer is not always the PDP:
+
+```toml
+[auth]
+jwks_url = "https://issuer.example/jwks"
+jwks_ca_file = "/etc/portero/issuer-ca.pem"
+jwks_client_cert_file = "/etc/portero/client.pem"
+jwks_client_key_file = "/etc/portero/client-key.pem"
+```
+
+The certificate and key go together, and none of the three goes with `jwks_file`. When the issuer and the PDP are the same server, point both tables at the same files.
+
+## JWK Set refresh
+
+A fetched JWK Set is refreshed in the background, so requests do not wait for the issuer:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `jwks_refresh_s` | 300 | Refresh after this long. A response whose `Cache-Control: max-age` is shorter is refreshed sooner (`Expires` is not read); a longer one does not delay the refresh |
+| `jwks_min_refetch_s` | 30 | Never fetch more often than this, whatever the headers say or how many unknown `kid`s arrive. A failed fetch is retried after this long |
+| `jwks_max_stale_s` | 3600 | Once the last good set is this old, every token is refused (`token.keys_unavailable`) |
+
+When the response has an `ETag`, the next fetch sends `If-None-Match`, and a `304 Not Modified` keeps the set and counts as a fresh fetch. A token whose `kid` is not in the set triggers a fetch too, within `jwks_min_refetch_s`.
+
 ## The default mapping
 
 Per the [AuthZEN REST API Gateway Profile proposal](https://hackmd.io/@oidf-wg-authzen/apigateway) (revision of 2025-02-22, read 2026-12-03; a proposal, not an AuthZEN working group draft), `GET https://api.example.com/todos/42?view=full` by `alice` on a route `path = "/todos/{id}"` with no overrides becomes:

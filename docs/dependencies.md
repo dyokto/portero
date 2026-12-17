@@ -6,7 +6,7 @@ One sentence per dependency: what it replaces and why the standard library is no
 
 | Crate | Why |
 | --- | --- |
-| `visado-authzen` 0.5 | dyokto's own AuthZEN 1.0 client: the strict `decision` parser (`parse_response`), `PdpError` codes and §9.2 discovery are reused instead of written twice; portero keeps its own HTTP transport because it needs mTLS and connect-only retries, which `HttpPdp` does not offer. |
+| `visado-authzen` 0.6 | dyokto's own AuthZEN 1.0 client: the strict `decision` parser (`parse_response`), `PdpError` codes and the §9.2 metadata URL are reused instead of written twice; portero keeps its own HTTP transport, for evaluations and the metadata document, because it needs mTLS and connect-only retries, which `HttpPdp` and `discover` do not offer. |
 | `tokio` | The async runtime tonic, axum and reqwest are built on; the standard library has none. |
 | `tonic` | gRPC server for Envoy's `Authorization/Check`; HTTP/2 framing and protobuf transport are far beyond 200 lines. |
 | `envoy-types` | Generated protobuf types for `envoy.service.auth.v3`, the same crate visado uses, instead of vendoring and compiling Envoy's protos. |
@@ -30,4 +30,6 @@ One sentence per dependency: what it replaces and why the standard library is no
 | `dhat` | Counts heap allocations on the hot path in a test, without writing an `unsafe` global allocator. |
 | `ed25519-dalek` 3 | Derives the Ed25519 test public keys for the JWK `x`; the same major version is already in the tree through `jsonwebtoken`. |
 | `axum` (`json`) | The fake AuthZEN PDP in the integration tests. |
+| `rcgen` (`aws_lc_rs`, `pem`) | Issues a throwaway CA, server and client certificates per test run for the mTLS tests, so no key is committed. |
+| `tokio-rustls` (`aws_lc_rs`) | The TLS server side of the mTLS tests, which requires a client certificate as omega does; already in the tree through reqwest. |
 | `libfuzzer-sys` (fuzz crate) | cargo-fuzz's libFuzzer bindings. |
