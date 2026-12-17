@@ -179,6 +179,12 @@ pub struct Auth {
     pub jwks_url: Option<String>,
     /// JWK Set file, instead of a URL.
     pub jwks_file: Option<String>,
+    /// PEM CA bundle that replaces the platform roots for `jwks_url`.
+    pub jwks_ca_file: Option<String>,
+    /// PEM client certificate chain presented to `jwks_url`, for mTLS.
+    pub jwks_client_cert_file: Option<String>,
+    /// PEM client private key for `jwks_client_cert_file`.
+    pub jwks_client_key_file: Option<String>,
     /// Accepted `alg` values.
     #[serde(default = "default_algorithms")]
     pub algorithms: Vec<String>,
@@ -422,8 +428,31 @@ impl Config {
                 if self.auth.jwks_url.is_some() == self.auth.jwks_file.is_some() {
                     return Err("set exactly one of auth.jwks_url and auth.jwks_file".into());
                 }
+                if self.auth.jwks_file.is_some()
+                    && (self.auth.jwks_ca_file.is_some()
+                        || self.auth.jwks_client_cert_file.is_some()
+                        || self.auth.jwks_client_key_file.is_some())
+                {
+                    return Err(
+                        "auth.jwks_ca_file and auth.jwks_client_* apply to auth.jwks_url only"
+                            .into(),
+                    );
+                }
+                if self.auth.jwks_client_cert_file.is_some()
+                    != self.auth.jwks_client_key_file.is_some()
+                {
+                    return Err(
+                        "auth.jwks_client_cert_file and auth.jwks_client_key_file go together"
+                            .into(),
+                    );
+                }
                 if self.auth.leeway_s > 300 {
                     return Err("auth.leeway_s must be at most 300".into());
+                }
+                // A zero floor would let a max-age=0 or no-cache response
+                // make the background refresh fetch in a loop.
+                if self.auth.jwks_min_refetch_s == 0 {
+                    return Err("auth.jwks_min_refetch_s must be at least 1".into());
                 }
                 if self.auth.jwks_max_stale_s < self.auth.jwks_refresh_s {
                     return Err("auth.jwks_max_stale_s must be at least auth.jwks_refresh_s".into());
@@ -676,8 +705,29 @@ actions = { GET = "can_read_todo" }
             ("actions = { GET", "actions = { get"),
             ("audiences = [\"api\"]", "audiences = []"),
             ("jwks_url", "jwks_file = \"x\"\njwks_url"),
+            ("jwks_url", "jwks_min_refetch_s = 0\njwks_url"),
         ] {
             assert!(Config::parse(&BASE.replace(from, to)).is_err(), "{to}");
+        }
+    }
+
+    #[test]
+    fn jwks_tls_settings_go_with_a_url() {
+        let url = "jwks_url = \"https://issuer.example/jwks\"";
+        let with = |lines: &str| BASE.replace(url, &format!("{url}\n{lines}"));
+        let c = Config::parse(&with(
+            "jwks_ca_file = \"ca.pem\"\njwks_client_cert_file = \"c.pem\"\njwks_client_key_file = \"k.pem\"",
+        ))
+        .unwrap();
+        assert_eq!(c.auth.jwks_client_cert_file.as_deref(), Some("c.pem"));
+        assert!(Config::parse(&with("jwks_client_cert_file = \"c.pem\"")).is_err());
+        assert!(Config::parse(&with("jwks_client_key_file = \"k.pem\"")).is_err());
+        for line in [
+            "jwks_ca_file = \"ca.pem\"",
+            "jwks_client_cert_file = \"c.pem\"\njwks_client_key_file = \"k.pem\"",
+        ] {
+            let file = BASE.replace(url, &format!("jwks_file = \"x\"\n{line}"));
+            assert!(Config::parse(&file).is_err(), "{line}");
         }
     }
 

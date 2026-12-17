@@ -166,6 +166,15 @@ impl Enforcer {
             )
     }
 
+    /// The verification keys, when callers are identified by JWT.
+    #[must_use]
+    pub fn jwks(&self) -> Option<&Jwks> {
+        match &self.authn {
+            Authn::Jwt { jwks, .. } => Some(jwks),
+            Authn::Anonymous(_) => None,
+        }
+    }
+
     async fn authenticate<H: HeaderSource + ?Sized>(
         &self,
         headers: &H,

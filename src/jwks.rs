@@ -191,7 +191,8 @@ fn usable(jwk: &Jwk) -> Option<Key> {
 /// When a fetched set is refreshed and how long it may be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timing {
-    /// Refresh a set older than this.
+    /// Refresh a set older than this. A response whose HTTP caching
+    /// headers give it a shorter lifetime is refreshed sooner.
     pub refresh: Duration,
     /// Refuse every token once the last good set is older than this.
     pub max_stale: Duration,
@@ -199,10 +200,30 @@ pub struct Timing {
     pub min_refetch: Duration,
 }
 
+impl Timing {
+    /// How long a response stays fresh: its HTTP freshness lifetime, if it
+    /// has one, held between `min_refetch` and `refresh`; `refresh`
+    /// otherwise. A server can ask for earlier refreshes, not later ones.
+    fn lifetime(&self, freshness: Option<Duration>) -> Duration {
+        freshness.map_or(self.refresh, |f| f.min(self.refresh).max(self.min_refetch))
+    }
+}
+
 struct State {
     set: Arc<KeySet>,
     fetched: Option<Instant>,
     attempted: Option<Instant>,
+    /// How long after `fetched` the set is refreshed.
+    lifetime: Duration,
+    /// The `ETag` of the current set, for `If-None-Match`.
+    etag: Option<String>,
+}
+
+struct Snapshot {
+    set: Arc<KeySet>,
+    fetched: Option<Instant>,
+    attempted: Option<Instant>,
+    lifetime: Duration,
 }
 
 /// Where the keys come from.
@@ -237,13 +258,16 @@ impl Jwks {
                 set: Arc::new(set),
                 fetched: Some(Instant::now()),
                 attempted: None,
+                lifetime: Duration::MAX,
+                etag: None,
             }),
             fetch: tokio::sync::Mutex::new(()),
         }
     }
 
     /// A set fetched from `url` with `client`. Nothing is fetched until the
-    /// first token arrives or [`Jwks::refresh`] is called.
+    /// first token arrives, [`Jwks::refresh`] is called or
+    /// [`Jwks::keep_fresh`] runs.
     #[must_use]
     pub fn remote(client: reqwest::Client, url: String, timing: Timing) -> Self {
         Self {
@@ -253,16 +277,28 @@ impl Jwks {
                 set: Arc::new(KeySet::default()),
                 fetched: None,
                 attempted: None,
+                lifetime: timing.refresh,
+                etag: None,
             }),
             fetch: tokio::sync::Mutex::new(()),
         }
     }
 
-    fn snapshot(&self) -> (Arc<KeySet>, Option<Instant>, Option<Instant>) {
+    fn snapshot(&self) -> Snapshot {
         match self.state.read() {
-            Ok(state) => (Arc::clone(&state.set), state.fetched, state.attempted),
+            Ok(state) => Snapshot {
+                set: Arc::clone(&state.set),
+                fetched: state.fetched,
+                attempted: state.attempted,
+                lifetime: state.lifetime,
+            },
             // A writer panicked mid-update: treat the keys as unavailable.
-            Err(_) => (Arc::new(KeySet::default()), None, None),
+            Err(_) => Snapshot {
+                set: Arc::new(KeySet::default()),
+                fetched: None,
+                attempted: None,
+                lifetime: self.timing.refresh,
+            },
         }
     }
 
@@ -280,26 +316,57 @@ impl Jwks {
         now: Instant,
     ) -> Result<Arc<KeySet>, TokenError> {
         if self.remote.is_none() {
-            return Ok(self.snapshot().0);
+            return Ok(self.snapshot().set);
         }
-        let (mut set, mut fetched, attempted) = self.snapshot();
-        let can_fetch =
-            attempted.is_none_or(|t| now.saturating_duration_since(t) >= self.timing.min_refetch);
-        let old = fetched.is_none_or(|t| now.saturating_duration_since(t) >= self.timing.refresh);
-        let missing = kid.is_some() && set.select(kid, alg).err() == Some(TokenError::UnknownKey);
+        let mut snap = self.snapshot();
+        let can_fetch = snap
+            .attempted
+            .is_none_or(|t| now.saturating_duration_since(t) >= self.timing.min_refetch);
+        let old = snap
+            .fetched
+            .is_none_or(|t| now.saturating_duration_since(t) >= snap.lifetime);
+        let missing =
+            kid.is_some() && snap.set.select(kid, alg).err() == Some(TokenError::UnknownKey);
         if can_fetch && (old || missing) {
             if let Err(error) = self.refresh(now).await {
                 tracing::warn!(%error, "jwks refresh failed");
             }
-            (set, fetched, _) = self.snapshot();
+            snap = self.snapshot();
         }
-        match fetched {
-            Some(t) if now.saturating_duration_since(t) <= self.timing.max_stale => Ok(set),
+        match snap.fetched {
+            Some(t) if now.saturating_duration_since(t) <= self.timing.max_stale => Ok(snap.set),
             _ => Err(TokenError::KeysUnavailable),
         }
     }
 
-    /// Fetches the set now. Concurrent callers share one fetch.
+    /// When the next background refresh is due: `min_refetch` after a
+    /// failed attempt, otherwise when the current set's lifetime ends.
+    fn next_due(&self) -> Option<Instant> {
+        self.remote.as_ref()?;
+        let snap = self.snapshot();
+        match (snap.fetched, snap.attempted) {
+            (Some(fetched), Some(attempted)) if attempted <= fetched => {
+                fetched.checked_add(snap.lifetime)
+            }
+            (_, Some(attempted)) => attempted.checked_add(self.timing.min_refetch),
+            (Some(fetched), None) => fetched.checked_add(snap.lifetime),
+            (None, None) => Some(Instant::now()),
+        }
+    }
+
+    /// Refreshes the set whenever it is due, so requests rarely wait for a
+    /// fetch. Returns at once for a fixed set; otherwise never returns.
+    pub async fn keep_fresh(&self) {
+        while let Some(due) = self.next_due() {
+            tokio::time::sleep(due.saturating_duration_since(Instant::now())).await;
+            if let Err(error) = self.refresh(Instant::now()).await {
+                tracing::warn!(%error, "jwks refresh failed");
+            }
+        }
+    }
+
+    /// Fetches the set now, revalidating with `If-None-Match` when the
+    /// current set has an `ETag`. Concurrent callers share one fetch.
     ///
     /// # Errors
     ///
@@ -312,46 +379,141 @@ impl Jwks {
         let _single = self.fetch.lock().await;
         // Another caller started a fetch at or after `now` while this one
         // waited for the lock: its result is as fresh as ours would be.
-        if self.snapshot().2.is_some_and(|t| t >= now) {
+        let snap = self.snapshot();
+        if snap.attempted.is_some_and(|t| t >= now) {
             return Ok(());
         }
+        // Without a set there is nothing a 304 could confirm.
+        let etag = match self.state.write() {
+            Ok(mut state) => {
+                state.attempted = Some(now);
+                state.fetched.and(state.etag.clone())
+            }
+            Err(_) => None,
+        };
+        let fetched = fetch(client, url, etag.as_deref()).await?;
         if let Ok(mut state) = self.state.write() {
-            state.attempted = Some(now);
-        }
-        let set = fetch(client, url).await?;
-        if let Ok(mut state) = self.state.write() {
-            state.set = Arc::new(set);
             state.fetched = Some(now);
+            state.lifetime = self.timing.lifetime(fetched.freshness);
+            if let Some(set) = fetched.set {
+                state.set = Arc::new(set);
+                state.etag = fetched.etag;
+            }
         }
         Ok(())
     }
 }
 
-async fn fetch(client: &reqwest::Client, url: &str) -> Result<KeySet, JwksError> {
-    let mut response = client
-        .get(url)
-        .header("accept", "application/json")
+/// A fetched document: a new set, or `None` when the server answered
+/// 304 Not Modified to `If-None-Match`.
+struct Fetched {
+    set: Option<KeySet>,
+    etag: Option<String>,
+    freshness: Option<Duration>,
+}
+
+async fn fetch(
+    client: &reqwest::Client,
+    url: &str,
+    etag: Option<&str>,
+) -> Result<Fetched, JwksError> {
+    let mut request = client.get(url).header("accept", "application/json");
+    if let Some(etag) = etag {
+        request = request.header("if-none-match", etag);
+    }
+    let mut response = request
         .send()
         .await
-        .map_err(|e| JwksError::Fetch(e.to_string()))?;
+        .map_err(|e| JwksError::Fetch(error_chain(&e)))?;
+    let freshness = freshness(response.headers());
+    if etag.is_some() && response.status() == reqwest::StatusCode::NOT_MODIFIED {
+        return Ok(Fetched {
+            set: None,
+            etag: None,
+            freshness,
+        });
+    }
     if response.status() != reqwest::StatusCode::OK {
         return Err(JwksError::Fetch(format!(
             "status {}",
             response.status().as_u16()
         )));
     }
+    let etag = response
+        .headers()
+        .get("etag")
+        .and_then(|v| v.to_str().ok())
+        .map(ToOwned::to_owned);
     let mut body = Vec::new();
     while let Some(chunk) = response
         .chunk()
         .await
-        .map_err(|e| JwksError::Fetch(e.to_string()))?
+        .map_err(|e| JwksError::Fetch(error_chain(&e)))?
     {
         if body.len() + chunk.len() > MAX_JWKS_LEN {
             return Err(JwksError::Malformed);
         }
         body.extend_from_slice(&chunk);
     }
-    KeySet::from_json(&body)
+    Ok(Fetched {
+        set: Some(KeySet::from_json(&body)?),
+        etag,
+        freshness,
+    })
+}
+
+/// reqwest's `Display` leaves out the cause (a refused certificate, a
+/// handshake alert), which is in the source chain.
+fn error_chain(error: &reqwest::Error) -> String {
+    let mut message = error.to_string();
+    let mut source = std::error::Error::source(error);
+    while let Some(cause) = source {
+        message.push_str(": ");
+        message.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    message
+}
+
+/// The freshness lifetime of a response (RFC 9111 §4.2.1) from its
+/// `max-age` (§5.2.2.1), less its current age (§4.2.3, from `Age` only).
+/// `no-cache` (§5.2.2.4) and `no-store` (§5.2.2.5) make it zero. `None`
+/// when `Cache-Control` says nothing about freshness. `Expires` is not
+/// read: parsing an HTTP-date would add a runtime dependency, and a set
+/// without `max-age` is still refreshed after `jwks_refresh_s`.
+fn freshness(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+    let age = headers
+        .get("age")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map_or(Duration::ZERO, Duration::from_secs);
+    let mut max_age = None;
+    for value in headers.get_all("cache-control") {
+        let Ok(value) = value.to_str() else {
+            return Some(Duration::ZERO);
+        };
+        for directive in value.split(',') {
+            let (name, argument) = directive
+                .split_once('=')
+                .map_or((directive, None), |(n, a)| (n, Some(a)));
+            let name = name.trim();
+            if name.eq_ignore_ascii_case("no-cache") || name.eq_ignore_ascii_case("no-store") {
+                return Some(Duration::ZERO);
+            }
+            if name.eq_ignore_ascii_case("max-age") {
+                // §4.2.1: a max-age that is not an integer is invalid freshness
+                // information; treat the response as stale.
+                let seconds = argument
+                    .map(|a| a.trim().trim_matches('"'))
+                    .and_then(|a| a.parse::<u64>().ok());
+                let Some(seconds) = seconds else {
+                    return Some(Duration::ZERO);
+                };
+                max_age = Some(Duration::from_secs(seconds));
+            }
+        }
+    }
+    max_age.map(|m| m.saturating_sub(age))
 }
 
 #[cfg(test)]
@@ -414,6 +576,61 @@ mod tests {
             set(r#"{"keys":[{"kty":"oct","k":"AA"}]}"#).err(),
             Some(JwksError::Empty)
         );
+    }
+
+    type Pairs<'a> = &'a [(&'static str, &'static str)];
+
+    fn headers(pairs: Pairs<'_>) -> reqwest::header::HeaderMap {
+        let mut map = reqwest::header::HeaderMap::new();
+        for (name, value) in pairs {
+            map.append(*name, reqwest::header::HeaderValue::from_static(value));
+        }
+        map
+    }
+
+    #[test]
+    fn freshness_follows_cache_control() {
+        let secs = |s| Some(Duration::from_secs(s));
+        let cases: [(Pairs<'_>, Option<Duration>); 11] = [
+            (&[], None),
+            (&[("cache-control", "public")], None),
+            (&[("cache-control", "public, max-age=600")], secs(600)),
+            (&[("cache-control", "Max-Age = 600")], secs(600)),
+            (
+                &[("cache-control", "max-age=600"), ("age", "100")],
+                secs(500),
+            ),
+            (&[("cache-control", "max-age=60"), ("age", "100")], secs(0)),
+            (&[("cache-control", "max-age=600, no-cache")], secs(0)),
+            (
+                &[
+                    ("cache-control", "no-store"),
+                    ("cache-control", "max-age=600"),
+                ],
+                secs(0),
+            ),
+            (&[("cache-control", "max-age=ten")], secs(0)),
+            (&[("cache-control", "max-age")], secs(0)),
+            // Expires is not read.
+            (&[("expires", "Thu, 01 Jan 1970 00:00:00 GMT")], None),
+        ];
+        for (pairs, want) in cases {
+            assert_eq!(freshness(&headers(pairs)), want, "{pairs:?}");
+        }
+    }
+
+    #[test]
+    fn lifetime_is_held_between_min_refetch_and_refresh() {
+        let timing = Timing {
+            refresh: Duration::from_secs(300),
+            max_stale: Duration::from_secs(3600),
+            min_refetch: Duration::from_secs(30),
+        };
+        let secs = Duration::from_secs;
+        assert_eq!(timing.lifetime(None), secs(300));
+        assert_eq!(timing.lifetime(Some(secs(0))), secs(30));
+        assert_eq!(timing.lifetime(Some(secs(120))), secs(120));
+        assert_eq!(timing.lifetime(Some(secs(86_400))), secs(300));
     }
 
     #[tokio::test]
