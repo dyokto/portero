@@ -44,6 +44,8 @@ Set `grpc_listen` or `http_listen` to `"off"` to run only one of the two listene
 
 ## TLS towards the PDP and the issuer
 
+With `discovery = true`, portero reads metadata once at startup. A 404 or a transport failure (including a TLS handshake failure) selects the default evaluation path until restart. Other HTTP errors and invalid documents stop startup. The proposed [AuthZEN erratum #818](https://github.com/openid/authzen/pull/818) would narrow fallback to a 404 when metadata is neither expected nor previously known. Portero does not persist discovery history.
+
 `[pdp]` takes `ca_file`, `client_cert_file` and `client_key_file`. They are used for the evaluations and for the metadata document, so a PDP that asks every client for a certificate can still be discovered.
 
 The JWK Set URL has its own three keys, because the issuer is not always the PDP:
