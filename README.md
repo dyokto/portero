@@ -13,7 +13,7 @@ portero is a policy enforcement point that lets a proxy ask any OpenID AuthZEN 1
   <img alt="curl plays a forward-auth proxy against portero and a stand-in AuthZEN PDP on loopback, three times for PUT /todos/1: with no token portero answers 401 token.missing without asking the PDP; with alice's reader token the PDP says no and portero answers 403 pdp.deny; with bob's editor token the same request gets 200" src="demo/demo-light.gif" width="800">
 </picture>
 
-Status: **pre-alpha** (v0.1.1). The configuration format and the mapping may change. Do not protect production traffic with it yet.
+Status: **pre-alpha** (v0.2.0). The configuration format and the mapping may change. Do not protect production traffic with it yet.
 
 Documentation: <https://dyokto.github.io/portero/>. The [quick start](docs/quickstart.md) runs portero and a PDP on your machine, without Docker, and shows a `401`, a `403` and a `200`.
 
@@ -42,7 +42,7 @@ Release archives for Linux and macOS (x86_64 and arm64) are on the [releases pag
 The container image is `ghcr.io/dyokto/portero` (linux/amd64 and linux/arm64), signed the same way. It reads `/etc/portero/portero.toml` unless given another path:
 
 ```sh
-docker run --rm -v "$PWD/portero.toml:/etc/portero/portero.toml:ro" ghcr.io/dyokto/portero:v0.1.1
+docker run --rm -v "$PWD/portero.toml:/etc/portero/portero.toml:ro" ghcr.io/dyokto/portero:v0.2.0
 ```
 
 Or build from source with the toolchain in `rust-toolchain.toml`:
