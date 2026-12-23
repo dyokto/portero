@@ -214,6 +214,31 @@ async fn unmapped_route_is_denied_without_asking_the_pdp() {
     assert_eq!(pdp.calls(), 0);
 }
 
+/// Each target reaches the backend as another resource than the one the PDP
+/// would be asked about.
+#[tokio::test]
+async fn ambiguous_targets_are_denied_without_asking_the_pdp() {
+    let pdp = start_pdp(Mode::AllowSubjects(vec!["alice".into()])).await;
+    let (config, e) = enforcer(&pdp, NO_CACHE).await;
+    let url = start_forward(&config, e).await;
+    let token = mint("alice");
+    for uri in [
+        "/todos/%65xport",
+        "/todos/export;x=1",
+        "/todos/..;/admin",
+        "/todos/1#/../../secret",
+        "/todos/1?x=1#&admin=1",
+    ] {
+        let r = ask(&url, "GET", uri, Some(&token)).await;
+        assert_eq!(
+            error_code(r).await,
+            (403, "request.bad_path".into()),
+            "{uri}"
+        );
+    }
+    assert_eq!(pdp.calls(), 0);
+}
+
 #[tokio::test]
 async fn missing_forwarded_headers_are_denied() {
     let pdp = start_pdp(Mode::AllowSubjects(vec!["alice".into()])).await;

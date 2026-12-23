@@ -1,0 +1,74 @@
+# nginx auth_request and Caddy forward_auth -> portero -> OPA with the AuthZEN
+# plugin. The key, tokens and policy are the ones of examples/traefik.
+#
+#   ./examples/traefik/setup.sh      # demo signing key and JWK Set
+#   docker compose -f examples/nginx-caddy/compose.yaml up -d --build --wait
+#   ./examples/nginx-caddy/check.sh  # allowed and denied requests
+#
+# There are two porteros because nginx and Caddy send the original request in
+# different headers (server.forward_headers).
+name: portero-nginx-caddy
+
+services:
+  nginx:
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8001:80"
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 2s
+      retries: 30
+    depends_on:
+      - portero-nginx
+      - whoami
+
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:8002:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 2s
+      retries: 30
+    depends_on:
+      - portero-caddy
+      - whoami
+
+  portero-nginx:
+    image: portero-nginx-caddy
+    build:
+      context: ../..
+    volumes:
+      - ./portero-nginx.toml:/etc/portero/portero.toml:ro
+      - ../traefik/generated/jwks.json:/etc/portero/jwks.json:ro
+    depends_on:
+      - opa
+
+  portero-caddy:
+    image: portero-nginx-caddy
+    build:
+      context: ../..
+    volumes:
+      - ../traefik/portero.toml:/etc/portero/portero.toml:ro
+      - ../traefik/generated/jwks.json:/etc/portero/jwks.json:ro
+    depends_on:
+      - opa
+
+  opa:
+    image: ghcr.io/dyokto/opa-authzen-plugin@sha256:b84f750edd95ef689422bdac939b024d2925d1f28b057d6d93dbc7d9d4bfca98
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --config-file=/policy/opa.yaml
+      - /policy/policy.rego
+    volumes:
+      - ../traefik/opa.yaml:/policy/opa.yaml:ro
+      - ../traefik/policy.rego:/policy/policy.rego:ro
+
+  whoami:
+    image: traefik/whoami:v1.12@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44

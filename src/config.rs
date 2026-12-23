@@ -99,7 +99,7 @@ fn default_forward_path() -> String {
 
 /// Which headers the forward-auth endpoint reads.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
+#[serde(untagged, deny_unknown_fields)]
 pub enum ForwardHeadersConfig {
     /// `"forwarded"` or `"original"`.
     Preset(String),
@@ -752,5 +752,48 @@ actions = { GET = "can_read_todo" }
         );
         let c = Config::parse(&text).unwrap();
         assert_eq!(c.forward_headers().unwrap().method, "x-m");
+        let typo = text.replace("proto = \"x-p\"", "proto = \"x-p\", prot = \"x-q\"");
+        assert!(Config::parse(&typo).is_err());
+    }
+
+    /// Every key of the v1 configuration, as docs/stability.md promises.
+    /// Renaming or removing one is a breaking change and fails here.
+    #[test]
+    fn every_v1_key_loads() {
+        let c = Config::parse(include_str!("../tests/config-v1.toml")).unwrap();
+        assert_eq!(c.server.forward_auth_path, "/check");
+        assert_eq!(c.pdp.timeout_ms, 250);
+        assert_eq!(c.auth.anonymous.id, "nobody");
+        assert_eq!(c.cache.deny_ttl_s, 2);
+        assert_eq!(c.mapping.routes[0].actions["PUT"], "can_update_todo");
+        assert_eq!(c.headers.from_decision["x-portero-tier"], "tier");
+        assert_eq!(c.telemetry.service_name.as_deref(), Some("edge"));
+    }
+
+    #[test]
+    fn v1_defaults() {
+        let c = Config::parse(BASE).unwrap();
+        assert_eq!(c.server.forward_auth_path, "/forward-auth");
+        assert!(c.pdp.discovery);
+        assert_eq!((c.pdp.timeout_ms, c.pdp.connect_retries), (500, 1));
+        assert_eq!(c.auth.algorithms, ["RS256", "ES256", "EdDSA"]);
+        assert_eq!(c.auth.leeway_s, 30);
+        assert_eq!(
+            (c.auth.subject_type.as_str(), c.auth.subject_claim.as_str()),
+            ("identity", "sub")
+        );
+        assert!(!c.auth.allow_anonymous);
+        assert_eq!(
+            (
+                c.auth.jwks_refresh_s,
+                c.auth.jwks_max_stale_s,
+                c.auth.jwks_min_refetch_s
+            ),
+            (300, 3600, 30)
+        );
+        assert_eq!((c.cache.max_entries, c.cache.deny_ttl_s), (10_000, 5));
+        assert_eq!(c.mapping.unmatched, None);
+        assert_eq!(c.headers.subject, None);
+        assert_eq!(c.telemetry.otlp_endpoint, None);
     }
 }

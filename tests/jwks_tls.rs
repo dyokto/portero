@@ -345,6 +345,38 @@ async fn refreshes_in_the_background_on_the_interval() {
     );
 }
 
+/// An issuer that withdraws every key is not an outage: the keys go.
+#[tokio::test]
+async fn withdrawn_keys_stop_working_at_the_next_refresh() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let served = Arc::new(AtomicUsize::new(0));
+    let jwks = common::jwks_json(&common::signing_key(7));
+    let app = Router::new().route(
+        "/jwks",
+        get(move || {
+            let first = served.fetch_add(1, Ordering::SeqCst) == 0;
+            let body = if first {
+                jwks.clone()
+            } else {
+                r#"{"keys":[]}"#.to_owned()
+            };
+            async move { body }
+        }),
+    );
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    let jwks = refreshing(&base, Duration::from_secs(300));
+    jwks.refresh(Instant::now()).await.unwrap();
+    let (kid, alg) = (Some(common::KID), Algorithm::EdDSA);
+    let set = jwks.current(kid, alg, Instant::now()).await.unwrap();
+    assert!(set.select(kid, alg).is_ok());
+    jwks.refresh(Instant::now()).await.unwrap();
+    let set = jwks.current(kid, alg, Instant::now()).await.unwrap();
+    assert_eq!(set.select(kid, alg).err(), Some(TokenError::UnknownKey));
+}
+
 #[tokio::test]
 async fn a_shorter_max_age_refreshes_sooner() {
     let served = Arc::new(Served::default());

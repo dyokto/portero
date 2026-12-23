@@ -92,7 +92,10 @@ impl Template {
                 if part.is_empty() && index + 1 != parts.len() {
                     return Err(fail("empty segment"));
                 }
-                segments.push(Segment::Literal((*part).into()));
+                // Kept decoded, so `/@all` and `/%40all` are the same route.
+                let text = crate::path::decode(part, false)
+                    .ok_or_else(|| fail("literal text does not decode"))?;
+                segments.push(Segment::Literal(text.into()));
             }
         }
         if names.len() > MAX_PARAMS {
@@ -150,7 +153,7 @@ impl Template {
             };
             match segment {
                 Segment::Literal(lit) => {
-                    if **lit != *part {
+                    if crate::path::decode(part, false).as_deref() != Some(&**lit) {
                         return false;
                     }
                 }
@@ -185,6 +188,11 @@ mod tests {
         assert_eq!(matched(&t, "/todos/42/x"), None);
         assert_eq!(matched(&t, "/Todos/42"), None);
         assert_eq!(t.param_index("id"), Some(0));
+
+        let encoded = Template::parse("/users/@all").unwrap();
+        assert_eq!(matched(&encoded, "/users/%40all"), Some(vec![]));
+        let encoded = Template::parse("/users/%40all").unwrap();
+        assert_eq!(matched(&encoded, "/users/@all"), Some(vec![]));
         assert_eq!(t.param_index("nope"), None);
 
         let t = Template::parse("/orgs/{org}/repos/{repo}").unwrap();

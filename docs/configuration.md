@@ -102,7 +102,7 @@ Every condition below is a deny.
 
 | Condition | Result | Code |
 | --- | --- | --- |
-| Path not canonical (`//`, `..`, encoded `/`), bad method, host or scheme | 403 | `request.*` |
+| Path not canonical (`//`, `..`, `;`, `#`, encoded `/` or an encoded letter such as `%65`), bad method, host or scheme | 403 | `request.*` |
 | No route matches | 403 | `route.unmapped` |
 | No `Authorization` header (and no anonymous subject) | 401 | `token.missing` |
 | Token not a bearer JWT, bad signature, `alg` not allowed, expired, wrong `iss` or `aud` | 401 | `token.*` |

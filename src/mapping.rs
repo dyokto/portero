@@ -240,8 +240,14 @@ const fn is_tchar(b: u8) -> bool {
         )
 }
 
+/// `example.com.` and `example.com` name the same host (RFC 1034 §3.1).
+fn without_root_dot(host: &str) -> &str {
+    host.strip_suffix('.').unwrap_or(host)
+}
+
 /// The host part of an authority (RFC 3986 §3.2.2): `host[:port]` with an
-/// optional bracketed IPv6 literal. Returns `None` for anything else.
+/// optional bracketed IPv6 literal, without the trailing dot of a fully
+/// qualified name. Returns `None` for anything else.
 fn hostname(authority: &str) -> Option<&str> {
     if authority.is_empty() || authority.len() > 255 {
         return None;
@@ -269,7 +275,11 @@ fn hostname(authority: &str) -> Option<&str> {
             None => (authority, None),
         }
     };
-    if host.is_empty() || (!host.starts_with('[') && host.contains(['[', ']', ':'])) {
+    let host = without_root_dot(host);
+    if host.is_empty()
+        || host.ends_with('.')
+        || (!host.starts_with('[') && host.contains(['[', ']', ':']))
+    {
         return None;
     }
     if let Some(port) = port
@@ -323,7 +333,7 @@ impl Mapper {
                 && route
                     .host
                     .as_ref()
-                    .is_none_or(|h| h.eq_ignore_ascii_case(hostname))
+                    .is_none_or(|h| without_root_dot(h).eq_ignore_ascii_case(hostname))
                 && route.template.matches(path, &mut params)
         });
 
@@ -727,10 +737,11 @@ mod tests {
     fn hostnames() {
         assert_eq!(hostname("example.com"), Some("example.com"));
         assert_eq!(hostname("example.com:8443"), Some("example.com"));
+        assert_eq!(hostname("example.com.:8443"), Some("example.com"));
         assert_eq!(hostname("[::1]:80"), Some("[::1]"));
         assert_eq!(hostname("[::1]"), Some("[::1]"));
         for bad in [
-            "", ":80", "a:", "a:b", "a:123456", "[::1", "[::1]x", "a b", "a@b",
+            "", ".", "a..", ":80", "a:", "a:b", "a:123456", "[::1", "[::1]x", "a b", "a@b",
         ] {
             assert_eq!(hostname(bad), None, "{bad}");
         }
@@ -749,6 +760,7 @@ mod tests {
             target: "/a",
         };
         assert!(mapper.map(req("api.example.com:443"), none).is_ok());
+        assert!(mapper.map(req("api.example.com."), none).is_ok());
         assert_eq!(
             mapper.map(req("other.example.com"), none).err(),
             Some(MapError::Unmapped)

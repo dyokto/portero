@@ -5,7 +5,9 @@
 //! routes on the path as received, so anything that a backend could read as
 //! a different path is refused rather than normalized: empty segments
 //! (`//`), dot segments (`.`, `..`), percent-encoded `/`, `\` or `.`,
-//! a percent-encoded control character, and any byte outside `pchar`.
+//! a percent-encoded unreserved character (`%65` is `e`, RFC 3986 §2.3) or
+//! control character, a path parameter (`;`, §3.3), and any byte outside
+//! `pchar`.
 //! Refusing is a deny, never a guess at what the backend will route to.
 
 use std::borrow::Cow;
@@ -53,18 +55,16 @@ impl TargetError {
 }
 
 /// Splits an origin-form request target (RFC 9112 §3.2.1) into its path and
-/// query, dropping a fragment. The path is checked with [`check_path`].
+/// query. The path is checked with [`check_path`].
 ///
 /// # Errors
 ///
-/// [`TargetError::BadPath`] if the path is not canonical.
+/// [`TargetError::BadPath`] if the path is not canonical, or for a `#`:
+/// origin-form has no fragment, and some proxies and backends keep it.
 pub fn split_target(target: &str) -> Result<(&str, Option<&str>), TargetError> {
-    if target.len() > MAX_TARGET_LEN {
+    if target.len() > MAX_TARGET_LEN || target.contains('#') {
         return Err(TargetError::BadPath);
     }
-    // A fragment is never sent by a conforming client; drop it if a proxy
-    // passed one along.
-    let target = target.split_once('#').map_or(target, |(before, _)| before);
     let (path, query) = match target.split_once('?') {
         Some((path, query)) => (path, Some(query)),
         None => (target, None),
@@ -73,13 +73,30 @@ pub fn split_target(target: &str) -> Result<(&str, Option<&str>), TargetError> {
     Ok((path, query))
 }
 
+/// RFC 3986 §2.3 unreserved.
+const fn is_unreserved(byte: u8) -> bool {
+    matches!(byte,
+        b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~')
+}
+
 /// RFC 3986 §2.3 unreserved, §2.2 sub-delims, and `:` `@` (§3.3 pchar).
 const fn is_pchar(byte: u8) -> bool {
-    matches!(byte,
-        b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9'
-        | b'-' | b'.' | b'_' | b'~'
-        | b'!' | b'$' | b'&' | b'\'' | b'(' | b')' | b'*' | b'+' | b',' | b';' | b'='
-        | b':' | b'@')
+    is_unreserved(byte)
+        || matches!(
+            byte,
+            b'!' | b'$'
+                | b'&'
+                | b'\''
+                | b'('
+                | b')'
+                | b'*'
+                | b'+'
+                | b','
+                | b';'
+                | b'='
+                | b':'
+                | b'@'
+        )
 }
 
 const fn hex(byte: u8) -> Option<u8> {
@@ -127,11 +144,15 @@ pub fn check_path(path: &str) -> Result<(), TargetError> {
                     return Err(TargetError::BadPath);
                 };
                 let decoded = hi << 4 | lo;
-                if matches!(decoded, b'/' | b'\\' | b'.') || decoded < 0x20 || decoded == 0x7f {
+                if matches!(decoded, b'/' | b'\\')
+                    || is_unreserved(decoded)
+                    || decoded < 0x20
+                    || decoded == 0x7f
+                {
                     return Err(TargetError::BadPath);
                 }
                 i += 3;
-            } else if is_pchar(byte) {
+            } else if byte != b';' && is_pchar(byte) {
                 i += 1;
             } else {
                 return Err(TargetError::BadPath);
@@ -239,7 +260,7 @@ mod tests {
             "/todos/42",
             "/a/b%20c",
             "/x:y@z",
-            "/~u/!$&'()*+,;=",
+            "/~u/!$&'()*+,=",
         ] {
             assert_eq!(check_path(path), Ok(()), "{path}");
         }
@@ -270,15 +291,21 @@ mod tests {
             "/a\"b",
             "/é",
             "/a|b",
+            "/todos/%65xport",
+            "/todos/a%7Eb",
+            "/todos/export;x=1",
+            "/todos/..;/comments",
         ] {
             assert_eq!(check_path(path), Err(TargetError::BadPath), "{path:?}");
         }
     }
 
     #[test]
-    fn split_drops_the_fragment_and_bounds_length() {
-        assert_eq!(split_target("/a?b=1#f"), Ok(("/a", Some("b=1"))));
-        assert_eq!(split_target("/a#f?x"), Ok(("/a", None)));
+    fn split_refuses_a_fragment_and_bounds_length() {
+        assert_eq!(split_target("/a?b=1"), Ok(("/a", Some("b=1"))));
+        for target in ["/a?b=1#f", "/a#f?x", "/a#", "/a?#"] {
+            assert_eq!(split_target(target), Err(TargetError::BadPath), "{target}");
+        }
         assert_eq!(split_target("/a"), Ok(("/a", None)));
         let long = format!("/{}", "a".repeat(MAX_TARGET_LEN));
         assert_eq!(split_target(&long), Err(TargetError::BadPath));

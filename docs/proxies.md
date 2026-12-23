@@ -22,6 +22,8 @@ forward_auth portero:8080 {
 }
 ```
 
+Use Caddy 2.11.4 or later. Versions before 2.11.2 keep the client's copy of a `copy_headers` header that portero does not send ([GHSA-7r4p-vjf4-gxv4](https://github.com/caddyserver/caddy/security/advisories/GHSA-7r4p-vjf4-gxv4)), and 2.11.4 fixes a second case ([GHSA-f59h-q822-g45g](https://github.com/caddyserver/caddy/security/advisories/GHSA-f59h-q822-g45g)).
+
 nginx (`forward_headers = "original"`):
 
 ```nginx
@@ -42,5 +44,9 @@ location / {
     proxy_pass http://backend;
 }
 ```
+
+[examples/nginx-caddy](../examples/nginx-caddy/compose.yaml) runs both configurations. When portero answers 503 or cannot be reached, nginx returns 500; `auth_request` passes on only 401 and 403.
+
+In nginx, every header in `[headers.from_decision]` needs its own `auth_request_set` and `proxy_set_header` pair. Without it the backend gets whatever the client sent under that name.
 
 The forward-auth endpoint trusts these headers, so only the proxy may reach it.

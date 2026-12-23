@@ -1,8 +1,29 @@
 # Changelog
 
-All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Before 1.0, breaking changes bump the minor version and are listed first.
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Breaking changes are listed first.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-24
+
+### Security
+
+- A request could be checked as one resource and served as another. A path with an encoded unreserved character (`/todos/%65xport`), a path parameter (`/todos/export;x=1`, `/todos/..;/admin`) or a `#` is now a 403 `request.bad_path`, and a literal route segment matches its percent-encoded form.
+- `Host: admin.example.com.` now matches a route with `host = "admin.example.com"`.
+- An issuer that starts serving a JWK Set with no usable key has withdrawn its keys. portero kept the old ones for up to `jwks_max_stale_s`; they now stop working at the next refresh.
+
+### Changed
+
+- An unknown key in a `server.forward_headers` table is an error, like an unknown key anywhere else. It was ignored.
+
+### Fixed
+
+- The Linux release binaries run on glibc 2.36 (Debian 12). v0.2.0 needed glibc 2.38, because aws-lc was compiled on an Ubuntu 24.04 runner. The container image was not affected.
+
+### Added
+
+- A [stability policy](docs/stability.md) for the configuration, the request mapping and the deny codes.
+- `examples/nginx-caddy`: portero behind nginx `auth_request` and Caddy `forward_auth`, run in CI, with forged `X-Forwarded-*` and `X-Original-*` headers and with portero stopped.
 
 ## [0.2.0] - 2026-12-18
 

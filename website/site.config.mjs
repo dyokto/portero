@@ -11,8 +11,8 @@ export default {
     'portero verifies the caller\'s bearer JWT, maps the HTTP request to an AuthZEN access evaluation request, asks the PDP or its decision cache, and answers the proxy with a status it acts on: 200, 401, 403, or 503 when the PDP fails. One binary serves the Envoy ext_authz v3 gRPC API and a forward-auth endpoint for Traefik, nginx and Caddy.',
   facts: ['Rust', 'one static binary', 'Envoy ext_authz + forward-auth', 'Apache-2.0'],
   status: {
-    label: 'Pre-alpha (v0.2.0).',
-    text: 'The configuration format and the mapping may change. Do not protect production traffic with it yet.',
+    label: 'v1.0.0.',
+    text: 'The configuration, the request mapping and the deny codes follow the stability policy.',
   },
   primaryDoc: { slug: 'configuration', label: 'Configuration' },
   verify:
@@ -24,6 +24,7 @@ export default {
     { src: 'docs/proxies.md', slug: 'proxies', title: 'Proxy settings', group: 'Guides' },
     { src: 'docs/scope.md', slug: 'scope', title: 'Scope and deviations', group: 'Reference' },
     { src: 'SPEC-MAP.md', slug: 'spec-map', title: 'Spec map', group: 'Reference' },
+    { src: 'docs/stability.md', slug: 'stability', group: 'Reference' },
     { src: 'docs/benchmarks.md', slug: 'benchmarks', title: 'Benchmarks', group: 'Reference' },
     { src: 'docs/dependencies.md', slug: 'dependencies', group: 'Reference' },
     { src: 'fuzz/README.md', slug: 'fuzzing', title: 'Fuzzing', group: 'Reference' },

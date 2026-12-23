@@ -48,3 +48,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps(examples)"
+
+  - package-ecosystem: docker-compose
+    directory: "/examples/nginx-caddy"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps(examples)"

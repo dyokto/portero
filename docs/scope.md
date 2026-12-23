@@ -10,7 +10,7 @@
 - **Decision cache**: in memory, bounded by entry count, separate TTLs for allows and denies. The key is the SHA-256 of the exact AuthZEN request portero would send, so two requests share an entry only if the PDP would have been asked the same question. PDP errors are never cached.
 - **Observability**: one structured `portero::decision` log line per request (decision, status, reason code, cached or not, subject, action, resource, latency) and one `portero.check` span, exported over OTLP/gRPC when `telemetry.otlp_endpoint` is set (off by default).
 
-## Does not (v0)
+## Does not
 
 - HAProxy SPOE.
 - Envoy ext_authz in HTTP service mode (only gRPC).

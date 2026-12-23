@@ -1,0 +1,8 @@
+# The Caddy settings from docs/proxies.md.
+:80 {
+	forward_auth portero-caddy:8080 {
+		uri /forward-auth
+		copy_headers X-Portero-Subject
+	}
+	reverse_proxy whoami:80
+}

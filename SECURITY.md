@@ -1,7 +1,5 @@
 # Security policy
 
-portero is pre-alpha. Do not use it to protect production traffic yet.
-
 ## Reporting a vulnerability
 
 Report privately through [GitHub private vulnerability reporting](https://github.com/dyokto/portero/security/advisories/new). Do not open a public issue or pull request.

@@ -455,8 +455,14 @@ async fn fetch(
         }
         body.extend_from_slice(&chunk);
     }
+    let set = match KeySet::from_json(&body) {
+        // The issuer withdrew every key. Keeping the last set, as for an
+        // outage, would go on accepting tokens signed with them.
+        Err(JwksError::Empty) => KeySet { keys: Vec::new() },
+        parsed => parsed?,
+    };
     Ok(Fetched {
-        set: Some(KeySet::from_json(&body)?),
+        set: Some(set),
         etag,
         freshness,
     })
