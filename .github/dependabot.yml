@@ -55,3 +55,11 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps(examples)"
+
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
