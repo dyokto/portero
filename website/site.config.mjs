@@ -4,6 +4,7 @@ export default {
   owner: 'dyokto',
   name: 'portero',
   license: 'Apache-2.0',
+  css: './src/styles/site.css',
   description:
     'Policy enforcement point for Envoy, Traefik, nginx and Caddy that asks any OpenID AuthZEN 1.0 PDP.',
   tagline: ['Your proxy asks,', 'any AuthZEN PDP decides.'],
