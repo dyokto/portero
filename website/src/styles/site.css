@@ -1,0 +1,32 @@
+/* portero only. The accent is the yellow of the bear's gloves, #F2B705, darkened
+   on light pages until links pass 4.5:1. Dark pages use the mark's dark green.
+   The mark's green is not used, because green means allow. */
+:root {
+  --sl-color-accent-low: #33280a;
+  --sl-color-accent: #f2b705;
+  --sl-color-accent-high: #fbe7ab;
+  --sl-color-gray-5: #29423a;
+  --sl-color-gray-6: #13241c;
+  --sl-color-black: #0b1812;
+
+  --dy-accent: #f2b705;
+  --dy-accent-ink: #f2b705;
+  --dy-on-accent: #0b1812;
+  --dy-rule: #21362d;
+  --dy-panel: #102018;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #fdf3d3;
+  --sl-color-accent: #826000;
+  --sl-color-accent-high: #533d00;
+  --sl-color-gray-5: #cdd4d9;
+  --sl-color-gray-6: #eef1f3;
+  --sl-color-black: #ffffff;
+
+  --dy-accent: #826000;
+  --dy-accent-ink: #826000;
+  --dy-on-accent: #ffffff;
+  --dy-rule: #e2e7ea;
+  --dy-panel: #f7f8fa;
+}
