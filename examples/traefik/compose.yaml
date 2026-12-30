@@ -5,7 +5,7 @@
 #   ./examples/traefik/check.sh      # allowed and denied requests
 #
 # Images are pinned by digest. The opa-authzen-plugin digest is the 0.13.0
-# index (cosign verification command in README.md).
+# index (cosign verification command in that repository's RELEASE.md).
 name: portero-traefik
 
 services:

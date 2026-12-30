@@ -6,8 +6,8 @@
 //! - `decide_cache_hit/jwt`: the same with an `EdDSA` bearer JWT to verify.
 //! - `jwt_verify`: header inspection and signature and claim checks alone.
 //!
-//! Run with `cargo bench --bench hot_path`. README "Measured numbers" lists
-//! the results and the commit they were measured on.
+//! Run with `cargo bench --bench hot_path`. docs/benchmarks.md lists the
+//! results and the commit they were measured on.
 
 // A benchmark is not request handling: a failed setup step should stop it.
 #![allow(clippy::unwrap_used, clippy::missing_panics_doc)]
