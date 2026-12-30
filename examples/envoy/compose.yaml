@@ -7,7 +7,7 @@
 # The policy, the mapping and the scenarios are the Traefik example's, so the
 # two front doors can be compared. Images are pinned by digest. The
 # opa-authzen-plugin digest is the 0.13.0 index (cosign verification command
-# in README.md).
+# in that repository's RELEASE.md).
 name: portero-envoy
 
 services:

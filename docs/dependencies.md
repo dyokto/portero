@@ -26,7 +26,7 @@ One sentence per dependency: what it replaces and why the standard library is no
 
 | Crate | Why |
 | --- | --- |
-| `criterion` (`cargo_bench_support`, `async_tokio`) | Statistically sound benchmarks for the README numbers; `std` has no stable bench harness. |
+| `criterion` (`cargo_bench_support`, `async_tokio`) | Benchmarks behind the numbers in [benchmarks.md](benchmarks.md); `std` has no stable bench harness. |
 | `dhat` | Counts heap allocations on the hot path in a test, without writing an `unsafe` global allocator. |
 | `ed25519-dalek` 3 | Derives the Ed25519 test public keys for the JWK `x`; the same major version is already in the tree through `jsonwebtoken`. |
 | `axum` (`json`) | The fake AuthZEN PDP in the integration tests. |

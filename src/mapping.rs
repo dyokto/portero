@@ -17,7 +17,7 @@
 //!   `{"type": "uri", "id": <uri>}`.
 //! - `context.headers` holds request headers.
 //!
-//! Where portero departs from the proposal (README, "Deviations"):
+//! Where portero departs from the proposal (docs/scope.md, "Deviations"):
 //! `context.headers` holds only an allowlist of headers, never
 //! `authorization` or `cookie`, so that the cache key does not include every
 //! header; an unmatched route is denied unless `unmatched = "uri"`; no `ip`
