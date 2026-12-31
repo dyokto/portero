@@ -35,6 +35,8 @@ client -> Envoy / Traefik / nginx / Caddy -> backend
                any AuthZEN 1.0 PDP
 ```
 
+portero checks who is calling, not who they act for. If your callers are AI agents with a delegation chain behind them, use [visado](https://github.com/dyokto/visado), which verifies the chain as well.
+
 Not supported: HAProxy SPOE, Envoy ext_authz HTTP service mode, AuthZEN evaluations (batch), and trusting identity headers set by an upstream. [docs/scope.md](docs/scope.md) lists everything portero does and does not do.
 
 ## Install
