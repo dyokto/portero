@@ -41,7 +41,7 @@ services:
         condition: service_started
 
   opa:
-    image: ghcr.io/dyokto/opa-authzen-plugin@sha256:b09eea9937a8301b6aa09082c47b90950d28a268a0c04a9c8f4a1720088f9d49
+    image: ghcr.io/dyokto/opa-authzen-plugin@sha256:c3198ef252a4624cfb3e56b77f14c00d5035b745a71003889575d088c04c98b0
     command:
       - run
       - --server
